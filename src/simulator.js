@@ -1,6 +1,6 @@
 const terminalNames = {
   source: ["phase", "neutral"],
-  breaker: ["in", "out"],
+  breaker: ["phaseIn", "neutralIn", "phaseOut", "neutralOut"],
   differential: ["phaseIn", "neutralIn", "phaseOut", "neutralOut"],
   simple: ["in", "out"],
   combination: ["common", "travelerA", "travelerB"],
@@ -48,7 +48,7 @@ function makeDevice(id, type, name, x, y, extra = {}) {
 }
 
 function makeWire(id, from, to, circuitId = "general", kind = "phase", via = []) {
-  return { id, from, to, circuitId, kind, via };
+  return { id, from, to, circuitId, kind, via, curved: false };
 }
 
 function createDemoDevices() {
@@ -129,14 +129,14 @@ function createDemoWires() {
     id += 1;
   };
 
-  add("source:phase", "main:in", "general", "phase");
-  add("main:out", "differential:phaseIn", "general", "phase");
+  add("source:phase", "main:phaseIn", "general", "phase");
+  add("main:phaseOut", "differential:phaseIn", "general", "phase");
+  add("source:neutral", "main:neutralIn", "general", "neutral");
   add(
-    "source:neutral",
+    "main:neutralOut",
     "differential:neutralIn",
     "general",
     "neutral",
-    [{ x: 170, y: 220 }, { x: 290, y: 220 }, { x: 290, y: 160 }],
   );
 
   for (const circuit of demoCircuits) {
@@ -148,28 +148,34 @@ function createDemoWires() {
     }[circuit.id];
     add(
       "differential:phaseOut",
-      `${circuit.breakerId}:in`,
+      `${circuit.breakerId}:phaseIn`,
       circuit.id,
       "phase",
       [{ x: 430, y: 130 }, { x: 430, y: rowY }],
     );
     add(
       "differential:neutralOut",
-      `${circuit.lampId}:neutral`,
+      `${circuit.breakerId}:neutralIn`,
       circuit.id,
       "neutral",
       [
         { x: 440, y: 158 },
-        { x: 440, y: rowY + 45 },
-        { x: 1035, y: rowY + 45 },
+        { x: 440, y: rowY + 39 },
       ],
+    );
+    add(
+      `${circuit.breakerId}:neutralOut`,
+      `${circuit.lampId}:neutral`,
+      circuit.id,
+      "neutral",
+      [{ x: 1035, y: rowY + 39 }],
     );
   }
 
-  add("breaker-dormitorio:out", "switch-dormitorio:in", "dormitorio", "phase");
+  add("breaker-dormitorio:phaseOut", "switch-dormitorio:in", "dormitorio", "phase");
   add("switch-dormitorio:out", "lamp-dormitorio:phase", "dormitorio", "phase");
 
-  add("breaker-estar:out", "switch-estar-a:common", "estar", "phase");
+  add("breaker-estar:phaseOut", "switch-estar-a:common", "estar", "phase");
   add(
     "switch-estar-a:travelerA",
     "switch-estar-b:travelerA",
@@ -185,7 +191,7 @@ function createDemoWires() {
   );
   add("switch-estar-b:common", "lamp-estar:phase", "estar", "phase");
 
-  add("breaker-pasillo:out", "switch-pasillo-a:common", "pasillo", "phase");
+  add("breaker-pasillo:phaseOut", "switch-pasillo-a:common", "pasillo", "phase");
   add(
     "switch-pasillo-a:travelerA",
     "switch-pasillo-cross:leftA",
@@ -215,7 +221,7 @@ function createDemoWires() {
   add("switch-pasillo-b:common", "lamp-pasillo:phase", "pasillo", "phase");
 
   add(
-    "breaker-dormitorio2:out",
+    "breaker-dormitorio2:phaseOut",
     "switch-dormitorio2:in",
     "dormitorio2",
     "phase",
@@ -269,7 +275,10 @@ function validateTerminal(state, terminalRef) {
 
 function internalConnections(device) {
   if (device.type === "breaker" && device.closed) {
-    return [["in", "out"]];
+    return [
+      ["phaseIn", "phaseOut"],
+      ["neutralIn", "neutralOut"],
+    ];
   }
   if (device.type === "differential" && device.closed) {
     return [
@@ -455,6 +464,18 @@ export function disconnectWire(state, wireId) {
     throw new RangeError(`Conexión desconocida: ${wireId}`);
   }
   return { ...state, wires: state.wires.filter(({ id }) => id !== wireId) };
+}
+
+export function toggleWireCurve(state, wireId) {
+  if (!state.wires.some(({ id }) => id === wireId)) {
+    throw new RangeError(`Conexión desconocida: ${wireId}`);
+  }
+  return {
+    ...state,
+    wires: state.wires.map((wire) =>
+      wire.id === wireId ? { ...wire, curved: !wire.curved } : wire,
+    ),
+  };
 }
 
 export function addDevice(state, type, x, y) {

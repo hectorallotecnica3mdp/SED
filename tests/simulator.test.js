@@ -10,6 +10,7 @@ import {
   moveDevice,
   resetProtections,
   toggleDevice,
+  toggleWireCurve,
 } from "../src/simulator.js";
 
 test("a simple switch completes its own lamp circuit", () => {
@@ -107,12 +108,12 @@ test("an added lamp responds to its wired branch and protection", () => {
   let state = addDevice(createInitialState(), "lamp", 1200, 850);
   state = connectTerminals(
     state,
-    "breaker-dormitorio:out",
+    "breaker-dormitorio:phaseOut",
     "component-1:phase",
   );
   state = connectTerminals(
     state,
-    "differential:neutralOut",
+    "breaker-dormitorio:neutralOut",
     "component-1:neutral",
   );
 
@@ -121,4 +122,40 @@ test("an added lamp responds to its wired branch and protection", () => {
     getLampStates(toggleDevice(state, "breaker-dormitorio"))["component-1"],
     false,
   );
+});
+
+test("a two-pole thermomagnetic breaker interrupts the neutral pole too", () => {
+  let state = addDevice(createInitialState(), "lamp", 1200, 850);
+  state = connectTerminals(
+    state,
+    "differential:phaseOut",
+    "component-1:phase",
+  );
+  state = connectTerminals(
+    state,
+    "breaker-dormitorio:neutralOut",
+    "component-1:neutral",
+  );
+
+  assert.equal(getLampStates(state)["component-1"], true);
+  assert.equal(
+    getLampStates(toggleDevice(state, "breaker-dormitorio"))["component-1"],
+    false,
+  );
+});
+
+test("a selected cable can be curved and straightened without changing continuity", () => {
+  let state = toggleDevice(createInitialState(), "switch-dormitorio");
+  const cable = state.wires.find(
+    ({ from, to }) =>
+      (from === "breaker-dormitorio:phaseOut" && to === "switch-dormitorio:in") ||
+      (to === "breaker-dormitorio:phaseOut" && from === "switch-dormitorio:in"),
+  );
+  const curved = toggleWireCurve(state, cable.id);
+  const straight = toggleWireCurve(curved, cable.id);
+
+  assert.equal(curved.wires.find(({ id }) => id === cable.id).curved, true);
+  assert.equal(straight.wires.find(({ id }) => id === cable.id).curved, false);
+  assert.equal(getCircuitView(curved, "dormitorio").lampOn, true);
+  assert.equal(getCircuitView(straight, "dormitorio").lampOn, true);
 });

@@ -10,6 +10,7 @@ import {
   moveDevice,
   resetProtections,
   toggleDevice,
+  toggleWireCurve,
 } from "./simulator.js";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
@@ -24,11 +25,13 @@ const geometry = {
     },
   },
   breaker: {
-    width: 78,
+    width: 104,
     height: 108,
     terminals: {
-      in: { x: 0, y: 54 },
-      out: { x: 78, y: 54 },
+      phaseIn: { x: 0, y: 40 },
+      neutralIn: { x: 0, y: 76 },
+      phaseOut: { x: 104, y: 40 },
+      neutralOut: { x: 104, y: 76 },
     },
   },
   differential: {
@@ -123,6 +126,7 @@ const elements = {
   editorHint: document.querySelector("#editor-hint"),
   removeWire: document.querySelector("#remove-wire"),
   resetButton: document.querySelector("#reset-button"),
+  curveWire: document.querySelector("#curve-wire"),
 };
 
 function svgElement(name, attributes = {}, textContent = "") {
@@ -230,21 +234,39 @@ function drawBreaker(group, device) {
   const { width, height } = geometry.breaker;
   const handleY = device.closed ? 39 : 56;
   addText(group, width / 2, -9, device.name, "device-label");
-  addRect(group, 11, 0, width - 22, height, "breaker-case", 5);
+  addRect(group, 8, 0, width - 16, height, "breaker-case", 5);
   addRect(group, 17, 8, width - 34, 17, "breaker-window", 2);
-  addText(group, width / 2, 20, device.id === "main" ? "IG" : "TM", "breaker-marking");
-  addLine(group, 22, 29, width - 22, 29, "breaker-seam");
-  addRect(group, width / 2 - 17, 34, 34, 51, "breaker-toggle-well", 4);
+  addText(
+    group,
+    width / 2,
+    20,
+    device.id === "main" ? "IG · 2P" : "TM · 2P",
+    "breaker-marking",
+  );
+  addLine(group, 15, 29, width - 15, 29, "breaker-seam");
+  addRect(group, 22, 34, 26, 51, "breaker-toggle-well", 4);
+  addRect(group, 56, 34, 26, 51, "breaker-toggle-well", 4);
   addRect(
     group,
-    width / 2 - 10,
+    28,
     handleY,
-    20,
+    14,
     26,
     `breaker-handle${device.closed ? " is-on" : ""}`,
     3,
   );
-  addLine(group, width / 2 - 6, handleY + 4, width / 2 + 6, handleY + 4, "handle-highlight");
+  addRect(
+    group,
+    62,
+    handleY,
+    14,
+    26,
+    `breaker-handle${device.closed ? " is-on" : ""}`,
+    3,
+  );
+  addRect(group, 42, handleY + 9, 20, 7, "breaker-link", 2);
+  addLine(group, 31, handleY + 4, 39, handleY + 4, "handle-highlight");
+  addLine(group, 65, handleY + 4, 73, handleY + 4, "handle-highlight");
   addText(group, width / 2, 101, device.closed ? "I · ON" : "O · OFF", "breaker-marking");
 }
 
@@ -407,6 +429,64 @@ function pathForWire(wire) {
     ...wire.via,
     terminalPoint(secondDevice, second.terminalName),
   ];
+  if (wire.curved && points.length === 2) {
+    const [start, end] = points;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return `M${start.x},${start.y}`;
+
+    let normalX = -dy / length;
+    let normalY = dx / length;
+    if (
+      Math.abs(dx) >= Math.abs(dy)
+        ? normalY > 0
+        : normalX < 0
+    ) {
+      normalX *= -1;
+      normalY *= -1;
+    }
+
+    const offset = Math.min(64, Math.max(12, length * 0.14), length * 0.3);
+    const firstControl = {
+      x: start.x + dx / 3 + normalX * offset,
+      y: start.y + dy / 3 + normalY * offset,
+    };
+    const secondControl = {
+      x: start.x + (dx * 2) / 3 + normalX * offset,
+      y: start.y + (dy * 2) / 3 + normalY * offset,
+    };
+    return `M${start.x},${start.y} C${firstControl.x},${firstControl.y} ${secondControl.x},${secondControl.y} ${end.x},${end.y}`;
+  }
+
+  if (wire.curved && points.length > 2) {
+    let path = `M${points[0].x},${points[0].y}`;
+    for (let index = 1; index < points.length - 1; index += 1) {
+      const previous = points[index - 1];
+      const corner = points[index];
+      const next = points[index + 1];
+      const beforeLength = Math.hypot(corner.x - previous.x, corner.y - previous.y);
+      const afterLength = Math.hypot(next.x - corner.x, next.y - corner.y);
+      const radius = Math.min(18, beforeLength * 0.35, afterLength * 0.35);
+      if (radius === 0) {
+        path += ` L${corner.x},${corner.y}`;
+        continue;
+      }
+
+      const before = {
+        x: corner.x + ((previous.x - corner.x) * radius) / beforeLength,
+        y: corner.y + ((previous.y - corner.y) * radius) / beforeLength,
+      };
+      const after = {
+        x: corner.x + ((next.x - corner.x) * radius) / afterLength,
+        y: corner.y + ((next.y - corner.y) * radius) / afterLength,
+      };
+      path += ` L${before.x},${before.y} Q${corner.x},${corner.y} ${after.x},${after.y}`;
+    }
+    const end = points[points.length - 1];
+    return `${path} L${end.x},${end.y}`;
+  }
+
   return points
     .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
     .join(" ");
@@ -435,7 +515,7 @@ function renderWires(views = null, lampStates = null) {
       d: path,
       class: "wire-hit-area",
       "data-wire-id": wire.id,
-      "aria-label": "Seleccionar conexión para quitarla",
+      "aria-label": "Seleccionar conexión para curvarla o quitarla",
     });
     const visible = svgElement("path", {
       d: path,
@@ -472,7 +552,13 @@ function render() {
   renderWires(views, lampStates);
   renderDevices(lampStates);
   elements.editorHint.textContent = hintMessage;
-  elements.removeWire.disabled = !selectedWireId;
+  const selectedWire = state.wires.find(({ id }) => id === selectedWireId);
+  elements.curveWire.disabled = !selectedWire;
+  elements.curveWire.textContent = selectedWire?.curved
+    ? "Enderezar cable"
+    : "Curvar cable";
+  elements.curveWire.setAttribute("aria-pressed", String(Boolean(selectedWire?.curved)));
+  elements.removeWire.disabled = !selectedWire;
 }
 
 function setHint(message) {
@@ -529,7 +615,7 @@ function pointerDown(event) {
   if (wire) {
     selectedWireId = wire.dataset.wireId;
     selectedTerminal = null;
-    setHint("Conexión seleccionada. Usá «Quitar cable» o la tecla Supr.");
+    setHint("Conexión seleccionada. Podés curvarla o quitarla.");
     render();
     return;
   }
@@ -699,6 +785,14 @@ elements.removeWire.addEventListener("click", () => {
   state = disconnectWire(state, selectedWireId);
   selectedWireId = null;
   setHint("Conexión eliminada.");
+  render();
+});
+
+elements.curveWire.addEventListener("click", () => {
+  if (!selectedWireId) return;
+  state = toggleWireCurve(state, selectedWireId);
+  const wire = state.wires.find(({ id }) => id === selectedWireId);
+  setHint(wire.curved ? "Curva suave activada para este cable." : "Cable enderezado.");
   render();
 });
 
