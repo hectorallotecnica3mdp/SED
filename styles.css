@@ -806,6 +806,62 @@ h2 {
   fill: #79827b;
 }
 
+.panel-cabinet {
+  fill: #c8cbc5;
+  stroke: #f0f1eb;
+  stroke-width: 2;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .48));
+}
+
+.panel-backplate {
+  fill: #aeb3ae;
+  stroke: #89908a;
+  stroke-width: 1.5;
+}
+
+.panel-heading {
+  fill: #343a36;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.panel-subtitle {
+  fill: #68716a;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: .8px;
+}
+
+.din-rail {
+  fill: url(#lamp-metal);
+  stroke: #727973;
+  stroke-width: 1;
+}
+
+.din-rail-hole {
+  fill: #58605a;
+}
+
+.panel-wire-duct {
+  fill: #828982;
+  stroke: #6b736d;
+  stroke-width: 1;
+}
+
+.panel-duct-slot {
+  stroke: #5b635d;
+  stroke-width: 2;
+}
+
+.panel-fastener {
+  fill: #727a73;
+  stroke: #e0e2db;
+  stroke-width: 1;
+}
+
 .device-detail {
   fill: none;
   stroke: #737c75;
@@ -901,7 +957,7 @@ h2 {
 }
 
 .lamp-thread {
-  stroke: #c4c9c1;
+  stroke: rgba(42, 44, 38, .72);
   stroke-width: 1;
 }
 
@@ -975,6 +1031,24 @@ h2 {
   stroke-width: 6;
 }
 
+.wire-bend-handle {
+  fill: #f3cf62;
+  stroke: #302819;
+  stroke-width: 3;
+  cursor: grab;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .8));
+  pointer-events: all;
+  transition: transform .12s ease, fill .12s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.wire-bend-handle:hover,
+.wire-bend-handle:focus {
+  fill: #ffe38c;
+  transform: scale(1.25);
+}
+
 .breaker-handle {
   fill: #28302c;
   stroke: #121714;
@@ -994,16 +1068,40 @@ h2 {
 }
 
 .lamp-bulb {
-  fill: #aab0a9;
+  fill: url(#bulb-glass);
   stroke: #e2e4de;
   stroke-width: 2;
   transition: fill .2s ease, filter .2s ease;
 }
 
+.lamp-neck {
+  fill: #d3d5ce;
+  stroke: #a6aba4;
+  stroke-width: 1;
+}
+
 .lamp-screw {
-  fill: #777e77;
+  fill: url(#lamp-metal);
   stroke: #c7cbc4;
   stroke-width: 1;
+}
+
+.lamp-contact {
+  fill: #c9c9c1;
+  stroke: #5d625d;
+  stroke-width: 1;
+}
+
+.lamp-side-contact {
+  fill: #c9c9c1;
+  stroke: #5d625d;
+  stroke-width: 1;
+}
+
+.lamp-side-rivet {
+  fill: #77786e;
+  stroke: #e4e0c8;
+  stroke-width: .8;
 }
 
 .lamp-group.is-on .lamp-glow {
