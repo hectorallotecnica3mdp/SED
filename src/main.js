@@ -7,11 +7,12 @@ import {
   getCircuits,
   getLampStates,
   getTerminalNames,
+  moveWireBend,
   moveDevice,
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=2";
+} from "./simulator.js?v=3";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const circuits = getCircuits();
@@ -28,20 +29,20 @@ const geometry = {
     width: 104,
     height: 108,
     terminals: {
-      phaseIn: { x: 0, y: 40 },
-      neutralIn: { x: 0, y: 76 },
-      phaseOut: { x: 104, y: 40 },
-      neutralOut: { x: 104, y: 76 },
+      phaseIn: { x: 38, y: 0 },
+      neutralIn: { x: 70, y: 0 },
+      phaseOut: { x: 38, y: 108 },
+      neutralOut: { x: 70, y: 108 },
     },
   },
   differential: {
     width: 112,
     height: 108,
     terminals: {
-      phaseIn: { x: 0, y: 32 },
-      neutralIn: { x: 0, y: 76 },
-      phaseOut: { x: 112, y: 32 },
-      neutralOut: { x: 112, y: 76 },
+      phaseIn: { x: 38, y: 0 },
+      neutralIn: { x: 70, y: 0 },
+      phaseOut: { x: 38, y: 108 },
+      neutralOut: { x: 70, y: 108 },
     },
   },
   simple: {
@@ -73,10 +74,10 @@ const geometry = {
   },
   lamp: {
     width: 104,
-    height: 110,
+    height: 150,
     terminals: {
-      phase: { x: 0, y: 54 },
-      neutral: { x: 104, y: 54 },
+      phase: { x: 52, y: 150 },
+      neutral: { x: 30, y: 122 },
     },
   },
 };
@@ -121,6 +122,7 @@ const elements = {
   houseStatus: document.querySelector("#house-status"),
   viewport: document.querySelector(".canvas-viewport"),
   svg: document.querySelector("#schematic"),
+  panelLayer: document.querySelector("#panel-layer"),
   wireLayer: document.querySelector("#wire-layer"),
   deviceLayer: document.querySelector("#device-layer"),
   editorHint: document.querySelector("#editor-hint"),
@@ -228,6 +230,29 @@ function drawSource(group) {
   addText(group, 26, 69, "N", "device-marking");
   addLine(group, 25, 50, 75, 50, "device-detail");
   addRect(group, 28, 57, 44, 13, "source-neutral", 2);
+}
+
+function drawPanel(parent) {
+  const group = svgElement("g", {
+    class: "panel-assembly",
+    "aria-label": "Tablero principal con protecciones sobre riel DIN",
+  });
+  addRect(group, 24, 24, 950, 246, "panel-cabinet", 9);
+  addRect(group, 40, 45, 918, 207, "panel-backplate", 4);
+  addText(group, 60, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
+  addText(group, 60, 57, "PROTECCIONES · VISTA DIDÁCTICA", "panel-subtitle", "start");
+  addRect(group, 72, 130, 870, 24, "din-rail", 3);
+  for (let x = 82; x <= 926; x += 24) {
+    addRect(group, x, 139, 7, 5, "din-rail-hole", 2);
+  }
+  addRect(group, 52, 224, 890, 15, "panel-wire-duct", 3);
+  for (let x = 66; x <= 920; x += 18) {
+    addLine(group, x, 227, x, 236, "panel-duct-slot");
+  }
+  for (const [x, y] of [[34, 34], [964, 34], [34, 260], [964, 260]]) {
+    addCircle(group, x, y, 3, "panel-fastener");
+  }
+  parent.append(group);
 }
 
 function drawBreaker(group, device) {
@@ -353,21 +378,31 @@ function drawWallPlate(group, width, height, marking, isOn) {
 }
 
 function drawLamp(group, device, isOn) {
-  const { width, height } = geometry.lamp;
+  const { width } = geometry.lamp;
   group.classList.toggle("lamp-group", true);
   group.classList.toggle("is-on", isOn);
   addText(group, width / 2, -9, device.name, "device-label");
-  group.append(svgElement("circle", { cx: width / 2, cy: 52, r: 48, class: "lamp-glow" }));
+  group.append(svgElement("circle", { cx: width / 2, cy: 52, r: 52, class: "lamp-glow" }));
   group.append(
     svgElement("path", {
-      d: "M52 14c-19 0-30 14-30 30 0 12 6 19 14 27 3 3 5 7 5 11h22c0-4 2-8 5-11 8-8 14-15 14-27 0-16-11-30-30-30Z",
+      d: "M52 8c-21 0-36 16-36 38 0 18 9 30 19 41 4 5 6 10 6 16h22c0-6 2-11 6-16 10-11 19-23 19-41C88 24 73 8 52 8Z",
       class: "lamp-bulb",
     }),
   );
-  addRect(group, 40, 82, 24, 16, "lamp-screw", 3);
-  addLine(group, 41, 87, 63, 87, "lamp-thread");
-  addLine(group, 41, 92, 63, 92, "lamp-thread");
-  addCircle(group, width / 2, 105, 4, "lamp-state-dot");
+  addRect(group, 38, 101, 28, 11, "lamp-neck", 4);
+  group.append(
+    svgElement("path", {
+      d: "M36 108h32l4 10-3 15-6 9H41l-6-9-3-15 4-10Z",
+      class: "lamp-screw",
+    }),
+  );
+  for (const y of [114, 120, 126, 132, 138]) {
+    addLine(group, 35, y, 69, y, "lamp-thread");
+  }
+  addRect(group, 27, 118, 9, 8, "lamp-side-contact", 2);
+  addCircle(group, 32, 122, 2.5, "lamp-side-rivet");
+  addRect(group, 43, 140, 18, 8, "lamp-contact", 3);
+  addCircle(group, width / 2, 97, 3, "lamp-state-dot");
 }
 
 function addCircle(parent, cx, cy, r, className, extra = {}) {
@@ -375,6 +410,27 @@ function addCircle(parent, cx, cy, r, className, extra = {}) {
 }
 
 function terminalLabelPosition(point, terminalName, device) {
+  if (device.type === "breaker" || device.type === "differential") {
+    return {
+      x: point.x,
+      y: point.y === 0 ? 14 : point.y - 12,
+      anchor: "middle",
+    };
+  }
+  if (device.type === "lamp") {
+    if (terminalName === "neutral") {
+      return {
+        x: point.x - 9,
+        y: point.y + 3,
+        anchor: "end",
+      };
+    }
+    return {
+      x: point.x,
+      y: point.y + 15,
+      anchor: "middle",
+    };
+  }
   const isLeft =
     point.x === 0 ||
     (device.type === "combination" && device.flipped && point.x === 0);
@@ -447,7 +503,7 @@ function pathForWire(wire) {
       normalY *= -1;
     }
 
-    const offset = Math.min(64, Math.max(12, length * 0.14), length * 0.3);
+    const offset = Math.min(96, Math.max(42, length * 0.22), length * 0.4);
     const firstControl = {
       x: start.x + dx / 3 + normalX * offset,
       y: start.y + dy / 3 + normalY * offset,
@@ -467,7 +523,7 @@ function pathForWire(wire) {
       const next = points[index + 1];
       const beforeLength = Math.hypot(corner.x - previous.x, corner.y - previous.y);
       const afterLength = Math.hypot(next.x - corner.x, next.y - corner.y);
-      const radius = Math.min(18, beforeLength * 0.35, afterLength * 0.35);
+      const radius = Math.min(34, beforeLength * 0.42, afterLength * 0.42);
       if (radius === 0) {
         path += ` L${corner.x},${corner.y}`;
         continue;
@@ -506,6 +562,11 @@ function renderWires(views = null, lampStates = null) {
   elements.wireLayer.replaceChildren();
 
   for (const wire of state.wires) {
+    const first = terminalFromReference(wire.from);
+    const second = terminalFromReference(wire.to);
+    const firstDevice = state.devices.find(({ id }) => id === first.deviceId);
+    const secondDevice = state.devices.find(({ id }) => id === second.deviceId);
+    if (!firstDevice || !secondDevice) continue;
     const path = pathForWire(wire);
     const live =
       wire.circuitId === "general"
@@ -522,6 +583,34 @@ function renderWires(views = null, lampStates = null) {
       class: `wire wire-${wire.kind}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
     });
     elements.wireLayer.append(hitArea, visible);
+    if (selectedWireId === wire.id) {
+      const bends =
+        wire.via.length > 0
+          ? wire.via.map((point, index) => ({ point, index }))
+          : (() => {
+              const start = terminalPoint(firstDevice, first.terminalName);
+              const end = terminalPoint(secondDevice, second.terminalName);
+              return [{
+                point: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+                index: 0,
+              }];
+            })();
+      for (const { point, index } of bends) {
+        elements.wireLayer.append(
+          svgElement("circle", {
+            cx: point.x,
+            cy: point.y,
+            r: 8,
+            class: "wire-bend-handle",
+            "data-wire-id": wire.id,
+            "data-wire-bend": index,
+            role: "slider",
+            tabindex: 0,
+            "aria-label": "Arrastrar para mover la curva del cable",
+          }),
+        );
+      }
+    }
   }
 }
 
@@ -549,6 +638,8 @@ function render() {
       ? "Simulación lista · luces apagadas"
       : `${lightsOn} de ${lampCount} lámparas encendidas`;
 
+  elements.panelLayer.replaceChildren();
+  drawPanel(elements.panelLayer);
   renderWires(views, lampStates);
   renderDevices(lampStates);
   elements.editorHint.textContent = hintMessage;
@@ -604,6 +695,23 @@ function toSchematicPoint(event) {
 }
 
 function pointerDown(event) {
+  const bendHandle = event.target.closest("[data-wire-bend]");
+  if (bendHandle) {
+    event.preventDefault();
+    selectedWireId = bendHandle.dataset.wireId;
+    selectedTerminal = null;
+    drag = {
+      kind: "wire-bend",
+      wireId: selectedWireId,
+      bendIndex: Number(bendHandle.dataset.wireBend),
+      pointerId: event.pointerId,
+    };
+    if (event.isTrusted && elements.svg.setPointerCapture) {
+      elements.svg.setPointerCapture(event.pointerId);
+    }
+    return;
+  }
+
   const terminal = event.target.closest("[data-terminal-ref]");
   if (terminal) {
     event.preventDefault();
@@ -626,6 +734,7 @@ function pointerDown(event) {
   const device = state.devices.find(({ id }) => id === group.dataset.deviceId);
   const point = toSchematicPoint(event);
   drag = {
+    kind: "device",
     deviceId: device.id,
     group,
     pointerId: event.pointerId,
@@ -644,6 +753,11 @@ function pointerDown(event) {
 function pointerMove(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   const point = toSchematicPoint(event);
+  if (drag.kind === "wire-bend") {
+    state = moveWireBend(state, drag.wireId, drag.bendIndex, point.x, point.y);
+    renderWires();
+    return;
+  }
   const dx = point.x - drag.startX;
   const dy = point.y - drag.startY;
   if (!drag.moved && Math.hypot(dx, dy) < 5) return;
@@ -666,6 +780,11 @@ function pointerUp(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   const dragged = drag;
   drag = null;
+  if (dragged.kind === "wire-bend") {
+    setHint("Curva del cable actualizada.");
+    render();
+    return;
+  }
 
   if (!dragged.moved) {
     const device = state.devices.find(({ id }) => id === dragged.deviceId);

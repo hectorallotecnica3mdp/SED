@@ -48,74 +48,74 @@ function makeDevice(id, type, name, x, y, extra = {}) {
 }
 
 function makeWire(id, from, to, circuitId = "general", kind = "phase", via = []) {
-  return { id, from, to, circuitId, kind, via, curved: false };
+  return { id, from, to, circuitId, kind, via, curved: via.length > 0 };
 }
 
 function createDemoDevices() {
   return [
-    makeDevice("source", "source", "Alimentación", 60, 85),
-    makeDevice("main", "breaker", "Interruptor general", 192, 94, {
+    makeDevice("source", "source", "Alimentación", 60, 80),
+    makeDevice("main", "breaker", "Interruptor general", 192, 80, {
       closed: true,
     }),
-    makeDevice("differential", "differential", "Diferencial general", 318, 84, {
+    makeDevice("differential", "differential", "Diferencial general", 318, 80, {
       closed: true,
     }),
-    makeDevice("breaker-dormitorio", "breaker", "Protección dormitorio", 460, 220, {
+    makeDevice("breaker-dormitorio", "breaker", "Protección dormitorio", 460, 80, {
       closed: true,
       circuitId: "dormitorio",
     }),
-    makeDevice("switch-dormitorio", "simple", "Llave simple", 650, 221, {
+    makeDevice("switch-dormitorio", "simple", "Llave simple", 650, 442, {
       closed: false,
       circuitId: "dormitorio",
     }),
-    makeDevice("lamp-dormitorio", "lamp", "Luz dormitorio", 1075, 204, {
+    makeDevice("lamp-dormitorio", "lamp", "Luz dormitorio", 1075, 410, {
       circuitId: "dormitorio",
     }),
-    makeDevice("breaker-estar", "breaker", "Protección estar", 460, 382, {
+    makeDevice("breaker-estar", "breaker", "Protección estar", 580, 80, {
       closed: true,
       circuitId: "estar",
     }),
-    makeDevice("switch-estar-a", "combination", "Combinación A", 620, 368, {
+    makeDevice("switch-estar-a", "combination", "Combinación A", 620, 602, {
       position: false,
       circuitId: "estar",
     }),
-    makeDevice("switch-estar-b", "combination", "Combinación B", 878, 368, {
+    makeDevice("switch-estar-b", "combination", "Combinación B", 878, 602, {
       position: true,
       flipped: true,
       circuitId: "estar",
     }),
-    makeDevice("lamp-estar", "lamp", "Luz estar", 1082, 365, {
+    makeDevice("lamp-estar", "lamp", "Luz estar", 1082, 570, {
       circuitId: "estar",
     }),
-    makeDevice("breaker-pasillo", "breaker", "Protección pasillo", 460, 552, {
+    makeDevice("breaker-pasillo", "breaker", "Protección pasillo", 700, 80, {
       closed: true,
       circuitId: "pasillo",
     }),
-    makeDevice("switch-pasillo-a", "combination", "Combinación A", 570, 538, {
+    makeDevice("switch-pasillo-a", "combination", "Combinación A", 570, 762, {
       position: false,
       circuitId: "pasillo",
     }),
-    makeDevice("switch-pasillo-cross", "cross", "Llave de cruz", 760, 534, {
+    makeDevice("switch-pasillo-cross", "cross", "Llave de cruz", 760, 758, {
       position: true,
       circuitId: "pasillo",
     }),
-    makeDevice("switch-pasillo-b", "combination", "Combinación B", 958, 538, {
+    makeDevice("switch-pasillo-b", "combination", "Combinación B", 958, 762, {
       position: false,
       flipped: true,
       circuitId: "pasillo",
     }),
-    makeDevice("lamp-pasillo", "lamp", "Luz pasillo", 1160, 532, {
+    makeDevice("lamp-pasillo", "lamp", "Luz pasillo", 1280, 730, {
       circuitId: "pasillo",
     }),
-    makeDevice("breaker-dormitorio2", "breaker", "Protección dormitorio 2", 460, 724, {
+    makeDevice("breaker-dormitorio2", "breaker", "Protección dormitorio 2", 820, 80, {
       closed: true,
       circuitId: "dormitorio2",
     }),
-    makeDevice("switch-dormitorio2", "simple", "Llave simple", 650, 725, {
+    makeDevice("switch-dormitorio2", "simple", "Llave simple", 650, 922, {
       closed: false,
       circuitId: "dormitorio2",
     }),
-    makeDevice("lamp-dormitorio2", "lamp", "Luz dormitorio 2", 1075, 708, {
+    makeDevice("lamp-dormitorio2", "lamp", "Luz dormitorio 2", 1280, 890, {
       circuitId: "dormitorio2",
     }),
   ];
@@ -129,29 +129,81 @@ function createDemoWires() {
     id += 1;
   };
 
-  add("source:phase", "main:phaseIn", "general", "phase");
-  add("main:phaseOut", "differential:phaseIn", "general", "phase");
-  add("source:neutral", "main:neutralIn", "general", "neutral");
+  add(
+    "source:phase",
+    "main:phaseIn",
+    "general",
+    "phase",
+    [{ x: 175, y: 62 }, { x: 230, y: 62 }],
+  );
+  add(
+    "main:phaseOut",
+    "differential:phaseIn",
+    "general",
+    "phase",
+    [
+      { x: 230, y: 210 },
+      { x: 306, y: 210 },
+      { x: 306, y: 62 },
+      { x: 356, y: 62 },
+    ],
+  );
+  add(
+    "source:neutral",
+    "main:neutralIn",
+    "general",
+    "neutral",
+    [{ x: 180, y: 70 }, { x: 262, y: 70 }],
+  );
   add(
     "main:neutralOut",
     "differential:neutralIn",
     "general",
     "neutral",
+    [
+      { x: 262, y: 230 },
+      { x: 312, y: 230 },
+      { x: 312, y: 70 },
+      { x: 388, y: 70 },
+    ],
   );
 
-  for (const circuit of demoCircuits) {
-    const rowY = {
-      dormitorio: 257,
-      estar: 419,
-      pasillo: 589,
-      dormitorio2: 761,
-    }[circuit.id];
+  const breakerX = {
+    dormitorio: 460,
+    estar: 580,
+    pasillo: 700,
+    dormitorio2: 820,
+  };
+  const lampLayout = {
+    dormitorio: { x: 1075, y: 410 },
+    estar: { x: 1082, y: 570 },
+    pasillo: { x: 1280, y: 730 },
+    dormitorio2: { x: 1280, y: 890 },
+  };
+  const switchFeeds = {
+    dormitorio: { terminal: "switch-dormitorio:in", x: 650, y: 485 },
+    estar: { terminal: "switch-estar-a:common", x: 620, y: 645 },
+    pasillo: { terminal: "switch-pasillo-a:common", x: 570, y: 805 },
+    dormitorio2: { terminal: "switch-dormitorio2:in", x: 650, y: 965 },
+  };
+
+  for (const [index, circuit] of demoCircuits.entries()) {
+    const x = breakerX[circuit.id];
+    const phaseInputX = x + 38;
+    const neutralInputX = x + 70;
+    const approachX = x - 12;
+    const feedY = 214 + index * 20;
     add(
       "differential:phaseOut",
       `${circuit.breakerId}:phaseIn`,
       circuit.id,
       "phase",
-      [{ x: 430, y: 130 }, { x: 430, y: rowY }],
+      [
+        { x: 356, y: feedY },
+        { x: approachX, y: feedY },
+        { x: approachX, y: 62 },
+        { x: phaseInputX, y: 62 },
+      ],
     );
     add(
       "differential:neutralOut",
@@ -159,23 +211,52 @@ function createDemoWires() {
       circuit.id,
       "neutral",
       [
-        { x: 440, y: 158 },
-        { x: 440, y: rowY + 39 },
+        { x: 388, y: feedY + 10 },
+        { x: approachX, y: feedY + 10 },
+        { x: approachX, y: 70 },
+        { x: neutralInputX, y: 70 },
       ],
     );
+    const switchFeed = switchFeeds[circuit.id];
+    const switchRouteY = 270 + index * 18;
+    add(
+      `${circuit.breakerId}:phaseOut`,
+      switchFeed.terminal,
+      circuit.id,
+      "phase",
+      [
+        { x: phaseInputX, y: switchRouteY },
+        { x: switchFeed.x - 20, y: switchRouteY },
+        { x: switchFeed.x - 20, y: switchFeed.y },
+      ],
+    );
+    const lamp = lampLayout[circuit.id];
+    const lampNeutralY = lamp.y + 122;
+    const neutralRouteY = 278 + index * 18;
     add(
       `${circuit.breakerId}:neutralOut`,
       `${circuit.lampId}:neutral`,
       circuit.id,
       "neutral",
-      [{ x: 1035, y: rowY + 39 }],
+      [
+        { x: neutralInputX, y: neutralRouteY },
+        { x: lamp.x - 18, y: neutralRouteY },
+        { x: lamp.x - 18, y: lampNeutralY },
+      ],
     );
   }
 
-  add("breaker-dormitorio:phaseOut", "switch-dormitorio:in", "dormitorio", "phase");
-  add("switch-dormitorio:out", "lamp-dormitorio:phase", "dormitorio", "phase");
+  add(
+    "switch-dormitorio:out",
+    "lamp-dormitorio:phase",
+    "dormitorio",
+    "phase",
+    [
+      { x: 880, y: 485 },
+      { x: 880, y: 560 },
+    ],
+  );
 
-  add("breaker-estar:phaseOut", "switch-estar-a:common", "estar", "phase");
   add(
     "switch-estar-a:travelerA",
     "switch-estar-b:travelerA",
@@ -187,11 +268,19 @@ function createDemoWires() {
     "switch-estar-b:travelerB",
     "estar",
     "traveler",
-    [{ x: 830, y: 390 }, { x: 830, y: 414 }],
+    [{ x: 830, y: 630 }, { x: 830, y: 654 }],
   );
-  add("switch-estar-b:common", "lamp-estar:phase", "estar", "phase");
+  add(
+    "switch-estar-b:common",
+    "lamp-estar:phase",
+    "estar",
+    "phase",
+    [
+      { x: 1030, y: 645 },
+      { x: 1030, y: 720 },
+    ],
+  );
 
-  add("breaker-pasillo:phaseOut", "switch-pasillo-a:common", "pasillo", "phase");
   add(
     "switch-pasillo-a:travelerA",
     "switch-pasillo-cross:leftA",
@@ -203,7 +292,7 @@ function createDemoWires() {
     "switch-pasillo-cross:leftB",
     "pasillo",
     "traveler",
-    [{ x: 700, y: 560 }, { x: 700, y: 590 }],
+    [{ x: 700, y: 790 }, { x: 700, y: 820 }],
   );
   add(
     "switch-pasillo-cross:rightA",
@@ -216,21 +305,28 @@ function createDemoWires() {
     "switch-pasillo-b:travelerB",
     "pasillo",
     "traveler",
-    [{ x: 930, y: 560 }, { x: 930, y: 590 }],
+    [{ x: 930, y: 790 }, { x: 930, y: 820 }],
   );
-  add("switch-pasillo-b:common", "lamp-pasillo:phase", "pasillo", "phase");
-
   add(
-    "breaker-dormitorio2:phaseOut",
-    "switch-dormitorio2:in",
-    "dormitorio2",
+    "switch-pasillo-b:common",
+    "lamp-pasillo:phase",
+    "pasillo",
     "phase",
+    [
+      { x: 1120, y: 805 },
+      { x: 1120, y: 880 },
+    ],
   );
+
   add(
     "switch-dormitorio2:out",
     "lamp-dormitorio2:phase",
     "dormitorio2",
     "phase",
+    [
+      { x: 900, y: 965 },
+      { x: 900, y: 1040 },
+    ],
   );
 
   return wires;
@@ -474,6 +570,32 @@ export function toggleWireCurve(state, wireId) {
     ...state,
     wires: state.wires.map((wire) =>
       wire.id === wireId ? { ...wire, curved: !wire.curved } : wire,
+    ),
+  };
+}
+
+export function moveWireBend(state, wireId, bendIndex, x, y) {
+  const wire = state.wires.find(({ id }) => id === wireId);
+  if (!wire) {
+    throw new RangeError(`Conexión desconocida: ${wireId}`);
+  }
+  if (!Number.isInteger(bendIndex) || bendIndex < 0 || !Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new RangeError("El punto de curva no es válido.");
+  }
+
+  const via = [...wire.via];
+  if (via.length === 0 && bendIndex === 0) {
+    via.push({ x, y });
+  } else if (bendIndex < via.length) {
+    via[bendIndex] = { x, y };
+  } else {
+    throw new RangeError("El punto de curva no existe.");
+  }
+
+  return {
+    ...state,
+    wires: state.wires.map((item) =>
+      item.id === wireId ? { ...item, via, curved: true } : item,
     ),
   };
 }
