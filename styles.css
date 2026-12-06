@@ -1368,5 +1368,9 @@ h2 {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
-  }
+  }/* --- Fase A: glow por color del cable --- */
+.wire-phase.is-live    { color: #ac715a; }
+.wire-neutral.is-live  { color: #3788cc; }
+.wire-traveler.is-live { color: #b08d54; }
+.wire-general.is-live  { color: #777f7a; }
 }
