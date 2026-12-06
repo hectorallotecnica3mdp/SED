@@ -4,7 +4,7 @@ Aplicación web didáctica en español con un banco de circuitos sobre grilla. I
 
 ## Uso
 
-Desde la carpeta del proyecto, iniciá un servidor local con `python -m http.server 8000` y abrí `http://localhost:8000` en un navegador moderno. Usá los controles «+», «−» y «Ver todo» para acercar, alejar y encuadrar el esquema. Arrastrá un componente de la biblioteca al esquema o hacé clic para agregarlo; luego podés moverlo por la grilla. Hacé clic en las llaves o protecciones para accionarlas. Conectá dos bornes haciendo clic en cada uno. Los cables se muestran sobre los componentes para que sus conexiones sigan visibles. Seleccioná un cable para mostrar su punto amarillo y arrastralo para cambiar la ruta; también podés usar «Curvar cable» o «Enderezar cable». Usá «Quitar cable» o Supr para eliminarlo. La aplicación no requiere dependencias adicionales. Para ejecutar las pruebas del modelo, necesitás Node.js y podés correr:
+Desde la carpeta del proyecto, iniciá un servidor local con `python -m http.server 8000` y abrí `http://localhost:8000` en un navegador moderno. Usá los controles «+», «−» y «Ver todo» para acercar, alejar y encuadrar el esquema. Arrastrá un componente de la biblioteca al esquema o hacé clic para agregarlo; luego podés moverlo por la grilla. Hacé clic en las llaves o protecciones para accionarlas. Conectá dos bornes haciendo clic en cada uno. Los cables se muestran sobre los componentes para que sus conexiones sigan visibles. Seleccioná un cable para mostrar su punto amarillo y arrastralo para cambiar la ruta; también podés usar «Curvar cable» o «Enderezar cable». Usá «Quitar cable» o Supr para eliminar el cable seleccionado. Seleccioná un componente y usá «Eliminar componente» o Supr para quitarlo junto con sus conexiones; la alimentación principal no se puede eliminar. La aplicación no requiere dependencias adicionales. Para ejecutar las pruebas del modelo, necesitás Node.js y podés correr:
 
 ```sh
 npm test
@@ -12,7 +12,7 @@ npm test
 
 ## Publicación de prueba
 
-La demo está publicada en [GitHub Pages](https://hectorallotecnica3mdp.github.io/Simulador-electrico-domiciliario/). GitHub Pages sirve los archivos estáticos desde la raíz de la rama de prueba configurada; cada actualización de esa rama inicia un nuevo despliegue y no hace falta compilar la aplicación.
+La demo está publicada en [GitHub Pages](https://hectorallotecnica3mdp.github.io/SED/). GitHub Pages sirve los archivos estáticos desde la raíz de la rama de prueba configurada; cada actualización de esa rama inicia un nuevo despliegue y no hace falta compilar la aplicación.
 
 ## Alcance y límites
 

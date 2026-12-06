@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=6" />
-    <script type="module" src="./src/main.js?v=6"></script>
+    <link rel="stylesheet" href="./styles.css?v=8" />
+    <script type="module" src="./src/main.js?v=8"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -100,7 +100,7 @@
 
             <div class="wire-help">
               <span class="wire-help-icon" aria-hidden="true">↗</span>
-              <p><b>Para conectar</b><span>Elegí dos bornes. Seleccioná un cable y arrastrá el punto amarillo para darle forma.</span></p>
+              <p><b>Editar esquema</b><span>Conectá dos bornes; seleccioná un cable para curvarlo o quitarlo, o un componente para eliminarlo.</span></p>
             </div>
             <button id="reset-button" class="reset-button" type="button">
               <span aria-hidden="true">↻</span> Rearmar protecciones
@@ -127,6 +127,9 @@
                 </button>
                 <button id="remove-wire" class="toolbar-button" type="button" disabled>
                   Quitar cable
+                </button>
+                <button id="remove-device" class="toolbar-button" type="button" disabled>
+                  Eliminar componente
                 </button>
               </div>
             </div>
@@ -170,8 +173,11 @@
                 <rect width="1400" height="1100" fill="#171a19" />
                 <rect width="1400" height="1100" fill="url(#major-grid)" />
                 <g id="panel-layer" aria-label="Tablero principal"></g>
+                <g id="wire-hit-layer" aria-label="Selección de conexiones"></g>
                 <g id="device-layer" aria-label="Componentes"></g>
                 <g id="wire-layer" aria-label="Conexiones"></g>
+                <g id="lamp-layer" aria-label="Lámparas"></g>
+                <g id="lamp-connection-layer" aria-label="Conexiones en bornes de lámpara"></g>
                 <g id="terminal-layer" aria-label="Bornes interactivos"></g>
               </svg>
             </div>

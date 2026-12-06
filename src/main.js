@@ -9,10 +9,11 @@ import {
   getTerminalNames,
   moveWireBend,
   moveDevice,
+  removeDevice,
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=4";
+} from "./simulator.js?v=6";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1100 };
@@ -114,6 +115,7 @@ const typeNames = {
 let state = createInitialState();
 let selectedTerminal = null;
 let selectedWireId = null;
+let selectedDeviceId = null;
 let drag = null;
 let zoomScale = 1;
 let fitZoomEnabled = true;
@@ -126,8 +128,11 @@ const elements = {
   viewport: document.querySelector(".canvas-viewport"),
   svg: document.querySelector("#schematic"),
   panelLayer: document.querySelector("#panel-layer"),
+  wireHitLayer: document.querySelector("#wire-hit-layer"),
   deviceLayer: document.querySelector("#device-layer"),
   wireLayer: document.querySelector("#wire-layer"),
+  lampLayer: document.querySelector("#lamp-layer"),
+  lampConnectionLayer: document.querySelector("#lamp-connection-layer"),
   terminalLayer: document.querySelector("#terminal-layer"),
   zoomLabel: document.querySelector("#zoom-label"),
   zoomIn: document.querySelector("#zoom-in"),
@@ -135,6 +140,7 @@ const elements = {
   zoomFit: document.querySelector("#zoom-fit"),
   editorHint: document.querySelector("#editor-hint"),
   removeWire: document.querySelector("#remove-wire"),
+  removeDevice: document.querySelector("#remove-device"),
   resetButton: document.querySelector("#reset-button"),
   curveWire: document.querySelector("#curve-wire"),
 };
@@ -200,7 +206,7 @@ function terminalFromReference(reference) {
 
 function componentGroup(device, lampStates) {
   const group = svgElement("g", {
-    class: "device-group",
+    class: `device-group${selectedDeviceId === device.id ? " is-selected" : ""}`,
     "data-device-id": device.id,
     "data-device-type": device.type,
     transform: `translate(${device.x} ${device.y})`,
@@ -552,6 +558,7 @@ function renderWires(views = null, lampStates = null) {
     );
   const allLampStates = lampStates || getLampStates(state);
   const anyLampOn = Object.values(allLampStates).some(Boolean);
+  elements.wireHitLayer.replaceChildren();
   elements.wireLayer.replaceChildren();
 
   for (const wire of state.wires) {
@@ -575,7 +582,8 @@ function renderWires(views = null, lampStates = null) {
       d: path,
       class: `wire wire-${wire.kind}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
     });
-    elements.wireLayer.append(hitArea, visible);
+    elements.wireHitLayer.append(hitArea);
+    elements.wireLayer.append(visible);
     if (selectedWireId === wire.id) {
       const bends =
         wire.via.length > 0
@@ -610,7 +618,66 @@ function renderWires(views = null, lampStates = null) {
 function renderDevices(lampStates) {
   elements.deviceLayer.replaceChildren();
   for (const device of state.devices) {
+    if (device.type === "lamp") continue;
     elements.deviceLayer.append(componentGroup(device, lampStates));
+  }
+}
+
+function renderLamps(lampStates) {
+  elements.lampLayer.replaceChildren();
+  for (const device of state.devices) {
+    if (device.type === "lamp") {
+      elements.lampLayer.append(componentGroup(device, lampStates));
+    }
+  }
+}
+
+function renderLampConnectionStubs(views = null, lampStates = null) {
+  elements.lampConnectionLayer.replaceChildren();
+  const circuitViews =
+    views ||
+    Object.fromEntries(
+      circuits.map((circuit) => [
+        circuit.id,
+        getCircuitView(state, circuit.id),
+      ]),
+    );
+  const allLampStates = lampStates || getLampStates(state);
+  const anyLampOn = Object.values(allLampStates).some(Boolean);
+
+  for (const wire of state.wires) {
+    const first = terminalFromReference(wire.from);
+    const second = terminalFromReference(wire.to);
+    for (const [deviceRef, otherRef, from] of [
+      [first, second, true],
+      [second, first, false],
+    ]) {
+      const device = state.devices.find(({ id }) => id === deviceRef.deviceId);
+      if (device?.type !== "lamp") continue;
+      const otherDevice = state.devices.find(({ id }) => id === otherRef.deviceId);
+      if (!otherDevice) continue;
+
+      const point = terminalPoint(device, deviceRef.terminalName);
+      const otherPoint = from
+        ? wire.via[0] || terminalPoint(otherDevice, otherRef.terminalName)
+        : wire.via[wire.via.length - 1] ||
+          terminalPoint(otherDevice, otherRef.terminalName);
+      const length = Math.hypot(otherPoint.x - point.x, otherPoint.y - point.y);
+      if (length === 0) continue;
+      const stubLength = Math.min(20, length);
+      const endX = point.x + ((otherPoint.x - point.x) / length) * stubLength;
+      const endY = point.y + ((otherPoint.y - point.y) / length) * stubLength;
+      const live =
+        wire.circuitId === "general"
+          ? anyLampOn
+          : Boolean(circuitViews[wire.circuitId]?.lampOn);
+      elements.lampConnectionLayer.append(
+        svgElement("path", {
+          d: `M${point.x},${point.y} L${endX},${endY}`,
+          class: `wire wire-${wire.kind}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
+        }),
+      );
+    }
   }
 }
 
@@ -681,6 +748,8 @@ function render() {
   drawPanel(elements.panelLayer);
   renderDevices(lampStates);
   renderWires(views, lampStates);
+  renderLamps(lampStates);
+  renderLampConnectionStubs(views, lampStates);
   renderTerminalLayer();
   elements.editorHint.textContent = hintMessage;
   const selectedWire = state.wires.find(({ id }) => id === selectedWireId);
@@ -690,6 +759,9 @@ function render() {
     : "Curvar cable";
   elements.curveWire.setAttribute("aria-pressed", String(Boolean(selectedWire?.curved)));
   elements.removeWire.disabled = !selectedWire;
+  elements.removeDevice.disabled =
+    !selectedDeviceId ||
+    state.devices.find(({ id }) => id === selectedDeviceId)?.type === "source";
 }
 
 function setHint(message) {
@@ -698,6 +770,8 @@ function setHint(message) {
 }
 
 function handleTerminalSelection(reference) {
+  selectedDeviceId = null;
+  selectedWireId = null;
   if (!selectedTerminal) {
     selectedTerminal = reference;
     const { deviceId, terminalName } = terminalFromReference(reference);
@@ -739,6 +813,7 @@ function pointerDown(event) {
   if (bendHandle) {
     event.preventDefault();
     selectedWireId = bendHandle.dataset.wireId;
+    selectedDeviceId = null;
     selectedTerminal = null;
     drag = {
       kind: "wire-bend",
@@ -762,16 +837,30 @@ function pointerDown(event) {
   const wire = event.target.closest("[data-wire-id]");
   if (wire) {
     selectedWireId = wire.dataset.wireId;
+    selectedDeviceId = null;
     selectedTerminal = null;
     setHint("Conexión seleccionada. Podés curvarla o quitarla.");
     render();
+    elements.svg.focus({ preventScroll: true });
     return;
   }
 
   const group = event.target.closest("[data-device-id]");
-  if (!group) return;
+  if (!group) {
+    if (selectedDeviceId || selectedWireId || selectedTerminal) {
+      selectedDeviceId = null;
+      selectedWireId = null;
+      selectedTerminal = null;
+      setHint("Selección cancelada.");
+      render();
+    }
+    return;
+  }
 
   const device = state.devices.find(({ id }) => id === group.dataset.deviceId);
+  selectedDeviceId = device.id;
+  selectedWireId = null;
+  selectedTerminal = null;
   const point = toSchematicPoint(event);
   drag = {
     kind: "device",
@@ -796,6 +885,7 @@ function pointerMove(event) {
   if (drag.kind === "wire-bend") {
     state = moveWireBend(state, drag.wireId, drag.bendIndex, point.x, point.y);
     renderWires();
+    renderLampConnectionStubs();
     return;
   }
   const dx = point.x - drag.startX;
@@ -820,6 +910,7 @@ function pointerMove(event) {
       `translate(${state.devices.find(({ id }) => id === drag.deviceId).x} ${state.devices.find(({ id }) => id === drag.deviceId).y})`,
     );
   renderWires();
+    renderLampConnectionStubs();
 }
 
 function pointerUp(event) {
@@ -843,10 +934,13 @@ function pointerUp(event) {
     ) {
       state = toggleDevice(state, device.id);
       setHint(`${device.name}: estado actualizado.`);
+    } else if (device.type === "source") {
+      setHint("La alimentación principal no se puede eliminar.");
     }
   } else {
     setHint("Componente movido. Las conexiones acompañan sus terminales.");
   }
+  elements.svg.focus({ preventScroll: true });
   render();
 }
 
@@ -863,11 +957,27 @@ function addPaletteDevice(type, x, y) {
     Number.isFinite(x) && Number.isFinite(y)
       ? { x, y }
       : defaultPlacement();
+  selectedDeviceId = `component-${state.nextDeviceId}`;
+  selectedWireId = null;
+  selectedTerminal = null;
   state = addDevice(state, type, position.x, position.y);
   setHint(
     `${typeNames[type]} agregado. Arrastralo a la grilla y conectá sus terminales.`,
   );
   render();
+}
+
+function removeSelectedDevice() {
+  if (!selectedDeviceId) return;
+  const device = state.devices.find(({ id }) => id === selectedDeviceId);
+  if (!device || device.type === "source") return;
+  state = removeDevice(state, device.id);
+  selectedDeviceId = null;
+  selectedTerminal = null;
+  selectedWireId = null;
+  setHint(`${device.name} y sus conexiones fueron eliminados.`);
+  render();
+  elements.svg.focus({ preventScroll: true });
 }
 
 let lastPaletteDragAt = 0;
@@ -948,12 +1058,15 @@ elements.svg.addEventListener("keydown", (event) => {
     const group = event.target.closest("[data-device-id]");
     if (group) {
       const device = state.devices.find(({ id }) => id === group.dataset.deviceId);
+      selectedDeviceId = device.id;
+      selectedWireId = null;
+      selectedTerminal = null;
       if (["simple", "combination", "cross", "breaker", "differential"].includes(device.type)) {
-        event.preventDefault();
         state = toggleDevice(state, device.id);
-        render();
-        fitZoomToViewport();
       }
+      event.preventDefault();
+      render();
+      elements.svg.focus({ preventScroll: true });
     }
   }
 
@@ -962,6 +1075,9 @@ elements.svg.addEventListener("keydown", (event) => {
     selectedWireId = null;
     setHint("Conexión eliminada.");
     render();
+  } else if (event.key === "Delete" && selectedDeviceId) {
+    event.preventDefault();
+    removeSelectedDevice();
   }
 });
 
@@ -972,6 +1088,8 @@ elements.removeWire.addEventListener("click", () => {
   setHint("Conexión eliminada.");
   render();
 });
+
+elements.removeDevice.addEventListener("click", removeSelectedDevice);
 
 elements.curveWire.addEventListener("click", () => {
   if (!selectedWireId) return;

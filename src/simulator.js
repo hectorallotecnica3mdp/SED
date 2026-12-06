@@ -463,14 +463,25 @@ export function getCircuitView(state, circuitId) {
   }
 
   const lampOn = getLampStates(state)[circuit.lampId] || false;
-  const breaker = getDevice(state, circuit.breakerId);
+  const main = state.devices.find(({ id }) => id === "main");
+  const differential = state.devices.find(({ id }) => id === "differential");
+  const breaker = state.devices.find(({ id }) => id === circuit.breakerId);
+  const lamp = state.devices.find(({ id }) => id === circuit.lampId);
   let explanation = `${circuit.name}: circuito abierto.`;
-  if (!getDevice(state, "main").closed) {
+  if (!main) {
+    explanation = "Falta el interruptor general.";
+  } else if (!main.closed) {
     explanation = "El interruptor general está abierto.";
-  } else if (!getDevice(state, "differential").closed) {
+  } else if (!differential) {
+    explanation = "Falta el diferencial general.";
+  } else if (!differential.closed) {
     explanation = "El diferencial general está abierto.";
+  } else if (!breaker) {
+    explanation = `Falta la protección del circuito ${circuit.name}.`;
   } else if (!breaker.closed) {
     explanation = `La protección del circuito ${circuit.name} está abierta.`;
+  } else if (!lamp) {
+    explanation = `Falta la lámpara del circuito ${circuit.name}.`;
   } else if (lampOn) {
     explanation = `${circuit.name}: lámpara encendida.`;
   } else {
@@ -560,6 +571,22 @@ export function disconnectWire(state, wireId) {
     throw new RangeError(`Conexión desconocida: ${wireId}`);
   }
   return { ...state, wires: state.wires.filter(({ id }) => id !== wireId) };
+}
+
+export function removeDevice(state, deviceId) {
+  const device = getDevice(state, deviceId);
+  if (device.type === "source") {
+    throw new RangeError("No se puede quitar la alimentación principal.");
+  }
+  const terminalPrefix = `${deviceId}:`;
+  return {
+    ...state,
+    devices: state.devices.filter(({ id }) => id !== deviceId),
+    wires: state.wires.filter(
+      ({ from, to }) =>
+        !from.startsWith(terminalPrefix) && !to.startsWith(terminalPrefix),
+    ),
+  };
 }
 
 export function toggleWireCurve(state, wireId) {

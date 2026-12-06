@@ -777,6 +777,10 @@ h2 {
   cursor: grab;
 }
 
+.device-group.is-selected {
+  filter: drop-shadow(0 0 4px rgba(87, 182, 255, .9));
+}
+
 .device-group:active {
   cursor: grabbing;
 }
