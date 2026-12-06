@@ -12,7 +12,7 @@ npm test
 
 ## Publicación de prueba
 
-El workflow `.github/workflows/pages.yml` ejecuta las pruebas y publica la aplicación estática en GitHub Pages al actualizar `main` o la rama de prueba configurada. No requiere un paso de compilación. La URL queda disponible cuando termina correctamente el primer despliegue.
+GitHub Pages publica los archivos estáticos desde la raíz de la rama de prueba configurada. Cada actualización de esa rama inicia un nuevo despliegue; no hace falta compilar la aplicación.
 
 ## Alcance y límites
 
