@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=4" />
-    <script type="module" src="./src/main.js?v=4"></script>
+    <link rel="stylesheet" href="./styles.css?v=6" />
+    <script type="module" src="./src/main.js?v=6"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -116,7 +116,12 @@
                 <span>4 circuitos</span>
               </div>
               <div class="toolbar-actions">
-                <span class="zoom-label">100%</span>
+                <div class="zoom-controls" aria-label="Controles de zoom">
+                  <button id="zoom-out" class="zoom-button" type="button" aria-label="Alejar" title="Alejar">−</button>
+                  <span id="zoom-label" class="zoom-label">100%</span>
+                  <button id="zoom-in" class="zoom-button" type="button" aria-label="Acercar" title="Acercar">+</button>
+                  <button id="zoom-fit" class="toolbar-button" type="button">Ver todo</button>
+                </div>
                 <button id="curve-wire" class="toolbar-button" type="button" disabled>
                   Curvar cable
                 </button>
@@ -165,8 +170,9 @@
                 <rect width="1400" height="1100" fill="#171a19" />
                 <rect width="1400" height="1100" fill="url(#major-grid)" />
                 <g id="panel-layer" aria-label="Tablero principal"></g>
-                <g id="wire-layer" aria-label="Conexiones"></g>
                 <g id="device-layer" aria-label="Componentes"></g>
+                <g id="wire-layer" aria-label="Conexiones"></g>
+                <g id="terminal-layer" aria-label="Bornes interactivos"></g>
               </svg>
             </div>
             <div class="canvas-footer">

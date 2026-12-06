@@ -12,9 +12,10 @@ import {
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=3";
+} from "./simulator.js?v=4";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
+const schematicDimensions = { width: 1400, height: 1100 };
 const circuits = getCircuits();
 const geometry = {
   source: {
@@ -27,22 +28,22 @@ const geometry = {
   },
   breaker: {
     width: 104,
-    height: 108,
+    height: 254,
     terminals: {
-      phaseIn: { x: 38, y: 0 },
-      neutralIn: { x: 70, y: 0 },
-      phaseOut: { x: 38, y: 108 },
-      neutralOut: { x: 70, y: 108 },
+      phaseIn: { x: 26, y: 23 },
+      neutralIn: { x: 78, y: 23 },
+      phaseOut: { x: 26, y: 231 },
+      neutralOut: { x: 78, y: 231 },
     },
   },
   differential: {
     width: 112,
-    height: 108,
+    height: 260,
     terminals: {
-      phaseIn: { x: 38, y: 0 },
-      neutralIn: { x: 70, y: 0 },
-      phaseOut: { x: 38, y: 108 },
-      neutralOut: { x: 70, y: 108 },
+      phaseIn: { x: 28, y: 24 },
+      neutralIn: { x: 83, y: 24 },
+      phaseOut: { x: 28, y: 237 },
+      neutralOut: { x: 83, y: 237 },
     },
   },
   simple: {
@@ -114,6 +115,8 @@ let state = createInitialState();
 let selectedTerminal = null;
 let selectedWireId = null;
 let drag = null;
+let zoomScale = 1;
+let fitZoomEnabled = true;
 let hintMessage =
   "Los circuitos del ejemplo están conectados. Accioná una llave o explorá la biblioteca.";
 
@@ -123,8 +126,13 @@ const elements = {
   viewport: document.querySelector(".canvas-viewport"),
   svg: document.querySelector("#schematic"),
   panelLayer: document.querySelector("#panel-layer"),
-  wireLayer: document.querySelector("#wire-layer"),
   deviceLayer: document.querySelector("#device-layer"),
+  wireLayer: document.querySelector("#wire-layer"),
+  terminalLayer: document.querySelector("#terminal-layer"),
+  zoomLabel: document.querySelector("#zoom-label"),
+  zoomIn: document.querySelector("#zoom-in"),
+  zoomOut: document.querySelector("#zoom-out"),
+  zoomFit: document.querySelector("#zoom-fit"),
   editorHint: document.querySelector("#editor-hint"),
   removeWire: document.querySelector("#remove-wire"),
   resetButton: document.querySelector("#reset-button"),
@@ -216,7 +224,6 @@ function componentGroup(device, lampStates) {
     drawLamp(group, device, Boolean(lampStates[device.id]));
   }
 
-  drawTerminals(group, device);
   return group;
 }
 
@@ -237,19 +244,19 @@ function drawPanel(parent) {
     class: "panel-assembly",
     "aria-label": "Tablero principal con protecciones sobre riel DIN",
   });
-  addRect(group, 24, 24, 950, 246, "panel-cabinet", 9);
-  addRect(group, 40, 45, 918, 207, "panel-backplate", 4);
+  addRect(group, 24, 24, 950, 386, "panel-cabinet", 9);
+  addRect(group, 40, 45, 918, 345, "panel-backplate", 4);
   addText(group, 60, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
   addText(group, 60, 57, "PROTECCIONES · VISTA DIDÁCTICA", "panel-subtitle", "start");
-  addRect(group, 72, 130, 870, 24, "din-rail", 3);
+  addRect(group, 72, 195, 870, 24, "din-rail", 3);
   for (let x = 82; x <= 926; x += 24) {
-    addRect(group, x, 139, 7, 5, "din-rail-hole", 2);
+    addRect(group, x, 204, 7, 5, "din-rail-hole", 2);
   }
-  addRect(group, 52, 224, 890, 15, "panel-wire-duct", 3);
+  addRect(group, 52, 370, 890, 15, "panel-wire-duct", 3);
   for (let x = 66; x <= 920; x += 18) {
-    addLine(group, x, 227, x, 236, "panel-duct-slot");
+    addLine(group, x, 373, x, 382, "panel-duct-slot");
   }
-  for (const [x, y] of [[34, 34], [964, 34], [34, 260], [964, 260]]) {
+  for (const [x, y] of [[34, 34], [964, 34], [34, 400], [964, 400]]) {
     addCircle(group, x, y, 3, "panel-fastener");
   }
   parent.append(group);
@@ -257,75 +264,60 @@ function drawPanel(parent) {
 
 function drawBreaker(group, device) {
   const { width, height } = geometry.breaker;
-  const handleY = device.closed ? 39 : 56;
   addText(group, width / 2, -9, device.name, "device-label");
-  addRect(group, 8, 0, width - 16, height, "breaker-case", 5);
-  addRect(group, 17, 8, width - 34, 17, "breaker-window", 2);
-  addText(
+  drawProtectionPhoto(
     group,
-    width / 2,
-    20,
-    device.id === "main" ? "IG · 2P" : "TM · 2P",
-    "breaker-marking",
+    "./assets/breaker-2p.png",
+    width,
+    height,
+    device.closed,
+    "Fotografía de una termomagnética bipolar",
   );
-  addLine(group, 15, 29, width - 15, 29, "breaker-seam");
-  addRect(group, 22, 34, 26, 51, "breaker-toggle-well", 4);
-  addRect(group, 56, 34, 26, 51, "breaker-toggle-well", 4);
-  addRect(
-    group,
-    28,
-    handleY,
-    14,
-    26,
-    `breaker-handle${device.closed ? " is-on" : ""}`,
-    3,
-  );
-  addRect(
-    group,
-    62,
-    handleY,
-    14,
-    26,
-    `breaker-handle${device.closed ? " is-on" : ""}`,
-    3,
-  );
-  addRect(group, 42, handleY + 9, 20, 7, "breaker-link", 2);
-  addLine(group, 31, handleY + 4, 39, handleY + 4, "handle-highlight");
-  addLine(group, 65, handleY + 4, 73, handleY + 4, "handle-highlight");
-  addText(group, width / 2, 101, device.closed ? "I · ON" : "O · OFF", "breaker-marking");
 }
 
 function drawDifferential(group, device) {
   const { width, height } = geometry.differential;
-  const handleY = device.closed ? 39 : 55;
   addText(group, width / 2, -9, device.name, "device-label");
-  addRect(group, 5, 0, width - 10, height, "breaker-case", 5);
-  addRect(group, 12, 8, width - 24, 18, "breaker-window", 2);
-  addText(group, width / 2, 20, "ID · 2P", "breaker-marking");
-  addRect(group, 25, 32, 25, 48, "breaker-toggle-well", 3);
-  addRect(group, 62, 32, 25, 48, "breaker-toggle-well", 3);
-  addRect(
+  drawProtectionPhoto(
     group,
-    30,
-    handleY,
-    15,
-    25,
-    `breaker-handle${device.closed ? " is-on" : ""}`,
-    3,
+    "./assets/differential.png",
+    width,
+    height,
+    device.closed,
+    "Fotografía de un interruptor diferencial bipolar",
+  );
+}
+
+function drawProtectionPhoto(group, source, width, height, closed, label) {
+  group.append(
+    svgElement("image", {
+      href: source,
+      x: 0,
+      y: 0,
+      width,
+      height,
+      class: "protection-photo",
+      preserveAspectRatio: "none",
+      role: "img",
+      "aria-label": label,
+    }),
   );
   addRect(
     group,
-    67,
-    handleY,
-    15,
-    25,
-    `breaker-handle${device.closed ? " is-on" : ""}`,
-    3,
+    width / 2 - 30,
+    height + 1,
+    60,
+    14,
+    `protection-state-bg${closed ? " is-closed" : ""}`,
+    7,
   );
-  addRect(group, 45, handleY + 9, 22, 7, "breaker-link", 2);
-  addRect(group, 78, 88, 12, 10, "test-button", 3);
-  addText(group, 93, 97, "T", "breaker-marking", "start");
-  addText(group, 52, 101, device.closed ? "I · ON" : "O · OFF", "breaker-marking");
+  addText(
+    group,
+    width / 2,
+    height + 11,
+    closed ? "CERRADO" : "ABIERTO",
+    `protection-state${closed ? " is-closed" : ""}`,
+  );
 }
 
 function drawWallSwitch(group, device) {
@@ -411,9 +403,10 @@ function addCircle(parent, cx, cy, r, className, extra = {}) {
 
 function terminalLabelPosition(point, terminalName, device) {
   if (device.type === "breaker" || device.type === "differential") {
+    const isInput = point.y < geometry[device.type].height / 2;
     return {
       x: point.x,
-      y: point.y === 0 ? 14 : point.y - 12,
+      y: point.y + (isInput ? -10 : -12),
       anchor: "middle",
     };
   }
@@ -449,8 +442,8 @@ function drawTerminals(group, device) {
     const circle = svgElement("circle", {
       cx: point.x,
       cy: point.y,
-      r: 6,
-      class: `terminal${selectedTerminal === reference ? " is-selected" : ""}`,
+      r: device.type === "breaker" || device.type === "differential" ? 11 : 6,
+      class: `terminal${device.type === "breaker" || device.type === "differential" ? " photo-terminal" : ""}${selectedTerminal === reference ? " is-selected" : ""}`,
       "data-terminal-ref": reference,
       role: "button",
       tabindex: 0,
@@ -621,6 +614,52 @@ function renderDevices(lampStates) {
   }
 }
 
+function renderTerminalLayer() {
+  elements.terminalLayer.replaceChildren();
+  for (const device of state.devices) {
+    const group = svgElement("g", {
+      "data-device-terminals": device.id,
+      transform: `translate(${device.x} ${device.y})`,
+    });
+    drawTerminals(group, device);
+    elements.terminalLayer.append(group);
+  }
+}
+
+function applyZoom(scale, keepCenter = false) {
+  const previousScale = zoomScale;
+  const centerX =
+    (elements.viewport.scrollLeft + elements.viewport.clientWidth / 2) /
+    previousScale;
+  const centerY =
+    (elements.viewport.scrollTop + elements.viewport.clientHeight / 2) /
+    previousScale;
+  zoomScale = Math.min(1.75, Math.max(0.15, scale));
+  elements.svg.style.width = `${schematicDimensions.width * zoomScale}px`;
+  elements.svg.style.height = `${schematicDimensions.height * zoomScale}px`;
+  elements.zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
+  elements.zoomOut.disabled = zoomScale <= 0.15;
+  elements.zoomIn.disabled = zoomScale >= 1.75;
+
+  if (keepCenter) {
+    elements.viewport.scrollLeft =
+      centerX * zoomScale - elements.viewport.clientWidth / 2;
+    elements.viewport.scrollTop =
+      centerY * zoomScale - elements.viewport.clientHeight / 2;
+  } else {
+    elements.viewport.scrollLeft = 0;
+    elements.viewport.scrollTop = 0;
+  }
+}
+
+function fitZoomToViewport() {
+  const widthScale =
+    elements.viewport.clientWidth / schematicDimensions.width;
+  const heightScale =
+    elements.viewport.clientHeight / schematicDimensions.height;
+  applyZoom(Math.min(widthScale, heightScale, 1));
+}
+
 function render() {
   const views = Object.fromEntries(
     circuits.map((circuit) => [
@@ -640,8 +679,9 @@ function render() {
 
   elements.panelLayer.replaceChildren();
   drawPanel(elements.panelLayer);
-  renderWires(views, lampStates);
   renderDevices(lampStates);
+  renderWires(views, lampStates);
+  renderTerminalLayer();
   elements.editorHint.textContent = hintMessage;
   const selectedWire = state.wires.find(({ id }) => id === selectedWireId);
   elements.curveWire.disabled = !selectedWire;
@@ -773,6 +813,12 @@ function pointerMove(event) {
     "transform",
     `translate(${state.devices.find(({ id }) => id === drag.deviceId).x} ${state.devices.find(({ id }) => id === drag.deviceId).y})`,
   );
+  elements.terminalLayer
+    .querySelector(`[data-device-terminals="${drag.deviceId}"]`)
+    ?.setAttribute(
+      "transform",
+      `translate(${state.devices.find(({ id }) => id === drag.deviceId).x} ${state.devices.find(({ id }) => id === drag.deviceId).y})`,
+    );
   renderWires();
 }
 
@@ -872,6 +918,25 @@ elements.svg.addEventListener("pointercancel", () => {
   render();
 });
 
+elements.zoomIn.addEventListener("click", () => {
+  fitZoomEnabled = false;
+  applyZoom(zoomScale * 1.2, true);
+});
+elements.zoomOut.addEventListener("click", () => {
+  fitZoomEnabled = false;
+  applyZoom(zoomScale / 1.2, true);
+});
+elements.zoomFit.addEventListener("click", () => {
+  fitZoomEnabled = true;
+  fitZoomToViewport();
+});
+window.addEventListener("resize", () => {
+  if (fitZoomEnabled) fitZoomToViewport();
+});
+new ResizeObserver(() => {
+  if (fitZoomEnabled) fitZoomToViewport();
+}).observe(elements.viewport);
+
 elements.svg.addEventListener("keydown", (event) => {
   if (event.key === "Enter" || event.key === " ") {
     const terminal = event.target.closest("[data-terminal-ref]");
@@ -887,6 +952,7 @@ elements.svg.addEventListener("keydown", (event) => {
         event.preventDefault();
         state = toggleDevice(state, device.id);
         render();
+        fitZoomToViewport();
       }
     }
   }

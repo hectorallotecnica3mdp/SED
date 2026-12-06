@@ -559,10 +559,50 @@ h2 {
 }
 
 .zoom-label {
+  min-width: 34px;
+  color: #aeb8b0;
+  font-size: 8px;
+  text-align: center;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding-right: 7px;
   border-right: 1px solid #3a403d;
-  color: #78827b;
-  font-size: 7px;
+}
+
+.zoom-button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #3c4540;
+  border-radius: 5px;
+  background: #282e2b;
+  color: #d0d8d1;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zoom-button:hover,
+.toolbar-button:hover:not(:disabled) {
+  border-color: #62736a;
+  background: #303a34;
+}
+
+.zoom-button:disabled {
+  opacity: .44;
+  cursor: not-allowed;
+}
+
+.zoom-button:focus-visible,
+.toolbar-button:focus-visible {
+  outline: 2px solid #70c4a0;
+  outline-offset: 2px;
 }
 
 .toolbar-button {
@@ -862,6 +902,39 @@ h2 {
   stroke-width: 1;
 }
 
+.protection-photo {
+  filter: drop-shadow(1px 3px 4px rgba(8, 10, 9, .52));
+  cursor: grab;
+  pointer-events: all;
+}
+
+.device-group:active .protection-photo {
+  cursor: grabbing;
+}
+
+.protection-state-bg {
+  fill: #70473e;
+  stroke: #9b675b;
+  stroke-width: 1;
+}
+
+.protection-state-bg.is-closed {
+  fill: #355340;
+  stroke: #668f6d;
+}
+
+.protection-state {
+  fill: #ffd5c8;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.protection-state.is-closed {
+  fill: #d3f0d7;
+}
+
 .device-detail {
   fill: none;
   stroke: #737c75;
@@ -976,6 +1049,18 @@ h2 {
   filter: drop-shadow(0 0 6px rgba(69, 170, 255, .9));
 }
 
+.terminal.photo-terminal {
+  fill: rgba(233, 197, 121, .08);
+  stroke: rgba(61, 51, 38, .68);
+  stroke-width: 2;
+}
+
+.terminal.photo-terminal:hover,
+.terminal.photo-terminal.is-selected {
+  fill: rgba(87, 182, 255, .2);
+  stroke: #57b6ff;
+}
+
 .terminal-label {
   fill: #8f9891;
   font-family: "Segoe UI", sans-serif;
@@ -988,7 +1073,6 @@ h2 {
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
   pointer-events: none;
   transition: filter .2s ease, opacity .2s ease;
 }
@@ -1231,7 +1315,16 @@ h2 {
 
   .workbench-toolbar {
     min-height: 38px;
-    padding: 0 8px;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px 8px;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
   }
 
   .canvas-viewport {

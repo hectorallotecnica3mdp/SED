@@ -134,7 +134,7 @@ function createDemoWires() {
     "main:phaseIn",
     "general",
     "phase",
-    [{ x: 175, y: 62 }, { x: 230, y: 62 }],
+    [{ x: 175, y: 104 }, { x: 218, y: 104 }],
   );
   add(
     "main:phaseOut",
@@ -142,10 +142,10 @@ function createDemoWires() {
     "general",
     "phase",
     [
-      { x: 230, y: 210 },
-      { x: 306, y: 210 },
-      { x: 306, y: 62 },
-      { x: 356, y: 62 },
+      { x: 230, y: 350 },
+      { x: 306, y: 350 },
+      { x: 306, y: 104 },
+      { x: 346, y: 104 },
     ],
   );
   add(
@@ -153,7 +153,7 @@ function createDemoWires() {
     "main:neutralIn",
     "general",
     "neutral",
-    [{ x: 180, y: 70 }, { x: 262, y: 70 }],
+    [{ x: 180, y: 130 }, { x: 270, y: 130 }],
   );
   add(
     "main:neutralOut",
@@ -161,10 +161,10 @@ function createDemoWires() {
     "general",
     "neutral",
     [
-      { x: 262, y: 230 },
-      { x: 312, y: 230 },
-      { x: 312, y: 70 },
-      { x: 388, y: 70 },
+      { x: 262, y: 360 },
+      { x: 312, y: 360 },
+      { x: 312, y: 104 },
+      { x: 401, y: 104 },
     ],
   );
 
@@ -189,20 +189,20 @@ function createDemoWires() {
 
   for (const [index, circuit] of demoCircuits.entries()) {
     const x = breakerX[circuit.id];
-    const phaseInputX = x + 38;
-    const neutralInputX = x + 70;
+    const phaseInputX = x + 26;
+    const neutralInputX = x + 78;
     const approachX = x - 12;
-    const feedY = 214 + index * 20;
+    const feedY = 386 + index * 12;
     add(
       "differential:phaseOut",
       `${circuit.breakerId}:phaseIn`,
       circuit.id,
       "phase",
       [
-        { x: 356, y: feedY },
+        { x: 346, y: feedY },
         { x: approachX, y: feedY },
-        { x: approachX, y: 62 },
-        { x: phaseInputX, y: 62 },
+        { x: approachX, y: 104 },
+        { x: phaseInputX, y: 104 },
       ],
     );
     add(
@@ -211,14 +211,14 @@ function createDemoWires() {
       circuit.id,
       "neutral",
       [
-        { x: 388, y: feedY + 10 },
+        { x: 401, y: feedY + 10 },
         { x: approachX, y: feedY + 10 },
-        { x: approachX, y: 70 },
-        { x: neutralInputX, y: 70 },
+        { x: approachX, y: 112 },
+        { x: neutralInputX, y: 104 },
       ],
     );
     const switchFeed = switchFeeds[circuit.id];
-    const switchRouteY = 270 + index * 18;
+    const switchRouteY = 410 + index * 18;
     add(
       `${circuit.breakerId}:phaseOut`,
       switchFeed.terminal,
@@ -232,7 +232,7 @@ function createDemoWires() {
     );
     const lamp = lampLayout[circuit.id];
     const lampNeutralY = lamp.y + 122;
-    const neutralRouteY = 278 + index * 18;
+    const neutralRouteY = 418 + index * 18;
     add(
       `${circuit.breakerId}:neutralOut`,
       `${circuit.lampId}:neutral`,
