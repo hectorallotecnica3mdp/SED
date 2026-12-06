@@ -13,7 +13,16 @@ import {
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=6";
+} from "./simulator.js?v=9";
+
+import {
+  saveLocal,
+  loadLocal,
+  clearLocal,
+  readHashState,
+  writeHashState,
+  shareUrlFor,
+} from "./persistence.js?v=1";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1100 };
@@ -112,7 +121,16 @@ const typeNames = {
   lamp: "Lámpara",
 };
 
-let state = createInitialState();
+// --- estado inicial: hash > localStorage > demo ---
+const hashState = readHashState();
+const storedState = hashState || loadLocal();
+let state = storedState || createInitialState();
+
+if (hashState) {
+  saveLocal(state);
+  history.replaceState(null, "", location.pathname);
+}
+
 let selectedTerminal = null;
 let selectedWireId = null;
 let selectedDeviceId = null;
@@ -143,6 +161,8 @@ const elements = {
   removeDevice: document.querySelector("#remove-device"),
   resetButton: document.querySelector("#reset-button"),
   curveWire: document.querySelector("#curve-wire"),
+  shareScheme: document.querySelector("#share-scheme"),
+  resetAll: document.querySelector("#reset-all"),
 };
 
 function svgElement(name, attributes = {}, textContent = "") {
@@ -172,6 +192,10 @@ function addText(parent, x, y, text, className, anchor = "middle") {
       text,
     ),
   );
+}
+
+function addCircle(parent, cx, cy, r, className, extra = {}) {
+  parent.append(svgElement("circle", { cx, cy, r, class: className, ...extra }));
 }
 
 function terminalOffsets(device) {
@@ -204,47 +228,7 @@ function terminalFromReference(reference) {
   };
 }
 
-function componentGroup(device, lampStates) {
-  const group = svgElement("g", {
-    class: `device-group${selectedDeviceId === device.id ? " is-selected" : ""}`,
-    "data-device-id": device.id,
-    "data-device-type": device.type,
-    transform: `translate(${device.x} ${device.y})`,
-    role: "button",
-    tabindex: 0,
-    "aria-label": `${typeNames[device.type]}: ${device.name}. Arrastrá para mover.`,
-  });
-  group.append(svgElement("title", {}, `${typeNames[device.type]} · ${device.name}`));
-
-  if (device.type === "source") {
-    drawSource(group, device);
-  } else if (device.type === "breaker") {
-    drawBreaker(group, device);
-  } else if (device.type === "differential") {
-    drawDifferential(group, device);
-  } else if (device.type === "simple" || device.type === "combination") {
-    drawWallSwitch(group, device);
-  } else if (device.type === "cross") {
-    drawCrossSwitch(group, device);
-  } else if (device.type === "lamp") {
-    drawLamp(group, device, Boolean(lampStates[device.id]));
-  }
-
-  return group;
-}
-
-function drawSource(group) {
-  addText(group, 50, -9, "ALIMENTACIÓN", "device-label");
-  addRect(group, 4, 0, 92, 82, "device-body source-body", 6);
-  addRect(group, 12, 9, 76, 17, "device-inset", 3);
-  addText(group, 50, 21, "RED", "device-marking");
-  addLine(group, 21, 41, 79, 41, "device-detail");
-  addText(group, 26, 34, "L", "device-marking");
-  addText(group, 26, 69, "N", "device-marking");
-  addLine(group, 25, 50, 75, 50, "device-detail");
-  addRect(group, 28, 57, 44, 13, "source-neutral", 2);
-}
-
+// --- paneles y dispositivos (igual que el original) ---
 function drawPanel(parent) {
   const group = svgElement("g", {
     class: "panel-assembly",
@@ -266,32 +250,6 @@ function drawPanel(parent) {
     addCircle(group, x, y, 3, "panel-fastener");
   }
   parent.append(group);
-}
-
-function drawBreaker(group, device) {
-  const { width, height } = geometry.breaker;
-  addText(group, width / 2, -9, device.name, "device-label");
-  drawProtectionPhoto(
-    group,
-    "./assets/breaker-2p.png",
-    width,
-    height,
-    device.closed,
-    "Fotografía de una termomagnética bipolar",
-  );
-}
-
-function drawDifferential(group, device) {
-  const { width, height } = geometry.differential;
-  addText(group, width / 2, -9, device.name, "device-label");
-  drawProtectionPhoto(
-    group,
-    "./assets/differential.png",
-    width,
-    height,
-    device.closed,
-    "Fotografía de un interruptor diferencial bipolar",
-  );
 }
 
 function drawProtectionPhoto(group, source, width, height, closed, label) {
@@ -323,6 +281,32 @@ function drawProtectionPhoto(group, source, width, height, closed, label) {
     height + 11,
     closed ? "CERRADO" : "ABIERTO",
     `protection-state${closed ? " is-closed" : ""}`,
+  );
+}
+
+function drawBreaker(group, device) {
+  const { width, height } = geometry.breaker;
+  addText(group, width / 2, -9, device.name, "device-label");
+  drawProtectionPhoto(
+    group,
+    "./assets/breaker-2p.png",
+    width,
+    height,
+    device.closed,
+    "Fotografía de una termomagnética bipolar",
+  );
+}
+
+function drawDifferential(group, device) {
+  const { width, height } = geometry.differential;
+  addText(group, width / 2, -9, device.name, "device-label");
+  drawProtectionPhoto(
+    group,
+    "./assets/differential.png",
+    width,
+    height,
+    device.closed,
+    "Fotografía de un interruptor diferencial bipolar",
   );
 }
 
@@ -403,8 +387,38 @@ function drawLamp(group, device, isOn) {
   addCircle(group, width / 2, 97, 3, "lamp-state-dot");
 }
 
-function addCircle(parent, cx, cy, r, className, extra = {}) {
-  parent.append(svgElement("circle", { cx, cy, r, class: className, ...extra }));
+function drawSource(group) {
+  addText(group, 50, -9, "ALIMENTACIÓN", "device-label");
+  addRect(group, 4, 0, 92, 82, "device-body source-body", 6);
+  addRect(group, 12, 9, 76, 17, "device-inset", 3);
+  addText(group, 50, 21, "RED", "device-marking");
+  addLine(group, 21, 41, 79, 41, "device-detail");
+  addText(group, 26, 34, "L", "device-marking");
+  addText(group, 26, 69, "N", "device-marking");
+  addLine(group, 25, 50, 75, 50, "device-detail");
+  addRect(group, 28, 57, 44, 13, "source-neutral", 2);
+}
+
+function componentGroup(device, lampStates) {
+  const group = svgElement("g", {
+    class: `device-group${selectedDeviceId === device.id ? " is-selected" : ""}`,
+    "data-device-id": device.id,
+    "data-device-type": device.type,
+    transform: `translate(${device.x} ${device.y})`,
+    role: "button",
+    tabindex: 0,
+    "aria-label": `${typeNames[device.type]}: ${device.name}. Arrastrá para mover.`,
+  });
+  group.append(svgElement("title", {}, `${typeNames[device.type]} · ${device.name}`));
+
+  if (device.type === "source") drawSource(group);
+  else if (device.type === "breaker") drawBreaker(group, device);
+  else if (device.type === "differential") drawDifferential(group, device);
+  else if (device.type === "simple" || device.type === "combination") drawWallSwitch(group, device);
+  else if (device.type === "cross") drawCrossSwitch(group, device);
+  else if (device.type === "lamp") drawLamp(group, device, Boolean(lampStates[device.id]));
+
+  return group;
 }
 
 function terminalLabelPosition(point, terminalName, device) {
@@ -493,11 +507,7 @@ function pathForWire(wire) {
 
     let normalX = -dy / length;
     let normalY = dx / length;
-    if (
-      Math.abs(dx) >= Math.abs(dy)
-        ? normalY > 0
-        : normalX < 0
-    ) {
+    if (Math.abs(dx) >= Math.abs(dy) ? normalY > 0 : normalX < 0) {
       normalX *= -1;
       normalY *= -1;
     }
@@ -572,6 +582,10 @@ function renderWires(views = null, lampStates = null) {
       wire.circuitId === "general"
         ? anyLampOn
         : Boolean(circuitViews[wire.circuitId]?.lampOn);
+    const wireKindClass =
+      wire.circuitId === "general" && wire.kind === "phase"
+        ? "wire-general"
+        : `wire-${wire.kind}`;
     const hitArea = svgElement("path", {
       d: path,
       class: "wire-hit-area",
@@ -580,7 +594,7 @@ function renderWires(views = null, lampStates = null) {
     });
     const visible = svgElement("path", {
       d: path,
-      class: `wire wire-${wire.kind}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
+      class: `wire ${wireKindClass}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
     });
     elements.wireHitLayer.append(hitArea);
     elements.wireLayer.append(visible);
@@ -671,10 +685,14 @@ function renderLampConnectionStubs(views = null, lampStates = null) {
         wire.circuitId === "general"
           ? anyLampOn
           : Boolean(circuitViews[wire.circuitId]?.lampOn);
+      const wireKindClass =
+        wire.circuitId === "general" && wire.kind === "phase"
+          ? "wire-general"
+          : `wire-${wire.kind}`;
       elements.lampConnectionLayer.append(
         svgElement("path", {
           d: `M${point.x},${point.y} L${endX},${endY}`,
-          class: `wire wire-${wire.kind}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
+          class: `wire ${wireKindClass}${live ? " is-live" : ""}${selectedWireId === wire.id ? " is-selected" : ""}`,
         }),
       );
     }
@@ -727,7 +745,14 @@ function fitZoomToViewport() {
   applyZoom(Math.min(widthScale, heightScale, 1));
 }
 
-function render() {
+// --- autoguardado ---
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveLocal(state), 400);
+}
+
+function renderInternal() {
   const views = Object.fromEntries(
     circuits.map((circuit) => [
       circuit.id,
@@ -762,6 +787,11 @@ function render() {
   elements.removeDevice.disabled =
     !selectedDeviceId ||
     state.devices.find(({ id }) => id === selectedDeviceId)?.type === "source";
+}
+
+function render() {
+  renderInternal();
+  scheduleSave();
 }
 
 function setHint(message) {
@@ -821,9 +851,7 @@ function pointerDown(event) {
       bendIndex: Number(bendHandle.dataset.wireBend),
       pointerId: event.pointerId,
     };
-    if (event.isTrusted && elements.svg.setPointerCapture) {
-      elements.svg.setPointerCapture(event.pointerId);
-    }
+    elements.svg.setPointerCapture?.(event.pointerId);
     return;
   }
 
@@ -873,9 +901,7 @@ function pointerDown(event) {
     originY: device.y,
     moved: false,
   };
-  if (event.isTrusted && elements.svg.setPointerCapture) {
-    elements.svg.setPointerCapture(event.pointerId);
-  }
+  elements.svg.setPointerCapture?.(event.pointerId);
   event.preventDefault();
 }
 
@@ -899,18 +925,13 @@ function pointerMove(event) {
     Math.round((drag.originX + dx) / 12) * 12,
     Math.round((drag.originY + dy) / 12) * 12,
   );
-  drag.group.setAttribute(
-    "transform",
-    `translate(${state.devices.find(({ id }) => id === drag.deviceId).x} ${state.devices.find(({ id }) => id === drag.deviceId).y})`,
-  );
+  const moved = state.devices.find(({ id }) => id === drag.deviceId);
+  drag.group.setAttribute("transform", `translate(${moved.x} ${moved.y})`);
   elements.terminalLayer
     .querySelector(`[data-device-terminals="${drag.deviceId}"]`)
-    ?.setAttribute(
-      "transform",
-      `translate(${state.devices.find(({ id }) => id === drag.deviceId).x} ${state.devices.find(({ id }) => id === drag.deviceId).y})`,
-    );
+    ?.setAttribute("transform", `translate(${moved.x} ${moved.y})`);
   renderWires();
-    renderLampConnectionStubs();
+  renderLampConnectionStubs();
 }
 
 function pointerUp(event) {
@@ -980,6 +1001,7 @@ function removeSelectedDevice() {
   elements.svg.focus({ preventScroll: true });
 }
 
+// --- biblioteca ---
 let lastPaletteDragAt = 0;
 document.querySelectorAll("[data-add-type]").forEach((button) => {
   button.draggable = true;
@@ -1019,6 +1041,7 @@ elements.viewport.addEventListener("drop", (event) => {
   );
 });
 
+// --- eventos del SVG ---
 elements.svg.addEventListener("pointerdown", pointerDown);
 elements.svg.addEventListener("pointermove", pointerMove);
 elements.svg.addEventListener("pointerup", pointerUp);
@@ -1028,6 +1051,7 @@ elements.svg.addEventListener("pointercancel", () => {
   render();
 });
 
+// --- zoom ---
 elements.zoomIn.addEventListener("click", () => {
   fitZoomEnabled = false;
   applyZoom(zoomScale * 1.2, true);
@@ -1047,6 +1071,7 @@ new ResizeObserver(() => {
   if (fitZoomEnabled) fitZoomToViewport();
 }).observe(elements.viewport);
 
+// --- teclado ---
 elements.svg.addEventListener("keydown", (event) => {
   if (event.key === "Enter" || event.key === " ") {
     const terminal = event.target.closest("[data-terminal-ref]");
@@ -1081,6 +1106,7 @@ elements.svg.addEventListener("keydown", (event) => {
   }
 });
 
+// --- toolbar ---
 elements.removeWire.addEventListener("click", () => {
   if (!selectedWireId) return;
   state = disconnectWire(state, selectedWireId);
@@ -1102,6 +1128,29 @@ elements.curveWire.addEventListener("click", () => {
 elements.resetButton.addEventListener("click", () => {
   state = resetProtections(state);
   setHint("Protecciones rearmadas. Las posiciones de las llaves no cambiaron.");
+  render();
+});
+
+elements.shareScheme?.addEventListener("click", async () => {
+  const url = shareUrlFor(state);
+  try {
+    await navigator.clipboard.writeText(url);
+    setHint("Enlace copiado al portapapeles.");
+  } catch {
+    prompt("Copiá este enlace:", url);
+  }
+  writeHashState(state);
+});
+
+elements.resetAll?.addEventListener("click", () => {
+  if (!confirm("¿Reiniciar el esquema al estado inicial?")) return;
+  state = createInitialState();
+  clearLocal();
+  history.replaceState(null, "", location.pathname);
+  selectedDeviceId = null;
+  selectedWireId = null;
+  selectedTerminal = null;
+  setHint("Esquema reiniciado.");
   render();
 });
 
