@@ -12,7 +12,7 @@ npm test
 
 ## Publicación de prueba
 
-GitHub Pages publica los archivos estáticos desde la raíz de la rama de prueba configurada. Cada actualización de esa rama inicia un nuevo despliegue; no hace falta compilar la aplicación.
+La demo está publicada en [GitHub Pages](https://hectorallotecnica3mdp.github.io/Simulador-electrico-domiciliario/). GitHub Pages sirve los archivos estáticos desde la raíz de la rama de prueba configurada; cada actualización de esa rama inicia un nuevo despliegue y no hace falta compilar la aplicación.
 
 ## Alcance y límites
 
