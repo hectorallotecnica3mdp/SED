@@ -9,6 +9,7 @@ import {
   getLampStates,
   moveDevice,
   moveWireBend,
+  removeDevice,
   resetProtections,
   toggleDevice,
   toggleWireCurve,
@@ -102,6 +103,35 @@ test("a cable cannot directly short two terminals on one component", () => {
         "lamp-dormitorio:neutral",
       ),
     /componentes distintos/,
+  );
+});
+
+test("removing a component also removes its connections and preserves the simulation", () => {
+  const initial = createInitialState();
+  const removedSwitch = removeDevice(initial, "switch-dormitorio");
+
+  assert.equal(
+    removedSwitch.devices.some(({ id }) => id === "switch-dormitorio"),
+    false,
+  );
+  assert.equal(
+    removedSwitch.wires.some(
+      ({ from, to }) =>
+        from.startsWith("switch-dormitorio:") ||
+        to.startsWith("switch-dormitorio:"),
+    ),
+    false,
+  );
+  assert.equal(getCircuitView(removedSwitch, "dormitorio").lampOn, false);
+
+  const removedMain = removeDevice(initial, "main");
+  assert.match(
+    getCircuitView(removedMain, "estar").explanation,
+    /Falta el interruptor general/,
+  );
+  assert.throws(
+    () => removeDevice(initial, "source"),
+    /No se puede quitar la alimentación principal/,
   );
 });
 
