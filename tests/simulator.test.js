@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  addDevice,
+  connectTerminals,
+  createInitialState,
+  disconnectWire,
+  getCircuitView,
+  getLampStates,
+  moveDevice,
+  resetProtections,
+  toggleDevice,
+} from "../src/simulator.js";
+
+test("a simple switch completes its own lamp circuit", () => {
+  const state = createInitialState();
+  const on = toggleDevice(state, "switch-dormitorio");
+
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, false);
+  assert.equal(getCircuitView(on, "dormitorio").lampOn, true);
+  assert.equal(getCircuitView(on, "dormitorio2").lampOn, false);
+});
+
+test("either combination switch changes the same lamp", () => {
+  const state = createInitialState();
+  const on = toggleDevice(state, "switch-estar-a");
+  const off = toggleDevice(on, "switch-estar-b");
+
+  assert.equal(getCircuitView(state, "estar").lampOn, false);
+  assert.equal(getCircuitView(on, "estar").lampOn, true);
+  assert.equal(getCircuitView(off, "estar").lampOn, false);
+});
+
+test("the three-point circuit responds to both combination and cross switches", () => {
+  const state = createInitialState();
+  const combinationOn = toggleDevice(state, "switch-pasillo-a");
+  const crossOff = toggleDevice(combinationOn, "switch-pasillo-cross");
+  const finalOn = toggleDevice(crossOff, "switch-pasillo-b");
+
+  assert.equal(getCircuitView(state, "pasillo").lampOn, false);
+  assert.equal(getCircuitView(combinationOn, "pasillo").lampOn, true);
+  assert.equal(getCircuitView(crossOff, "pasillo").lampOn, false);
+  assert.equal(getCircuitView(finalOn, "pasillo").lampOn, true);
+});
+
+test("general and branch protections interrupt only their intended circuits", () => {
+  let state = createInitialState();
+  for (const id of [
+    "switch-dormitorio",
+    "switch-estar-a",
+    "switch-pasillo-cross",
+    "switch-dormitorio2",
+  ]) {
+    state = toggleDevice(state, id);
+  }
+
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, true);
+  const oneBranchOpen = toggleDevice(state, "breaker-estar");
+  assert.equal(getCircuitView(oneBranchOpen, "estar").lampOn, false);
+  assert.equal(getCircuitView(oneBranchOpen, "dormitorio").lampOn, true);
+
+  const mainOpen = toggleDevice(state, "main");
+  const differentialOpen = toggleDevice(state, "differential");
+  assert.equal(getCircuitView(mainOpen, "dormitorio").lampOn, false);
+  assert.equal(getCircuitView(differentialOpen, "pasillo").lampOn, false);
+  assert.equal(getCircuitView(resetProtections(oneBranchOpen), "estar").lampOn, true);
+});
+
+test("a user can add a component, connect terminals, and break a live path", () => {
+  let state = createInitialState();
+  state = toggleDevice(state, "switch-dormitorio");
+  const lampWire = state.wires.find(
+    ({ from, to }) =>
+      (from === "switch-dormitorio:out" && to === "lamp-dormitorio:phase") ||
+      (to === "switch-dormitorio:out" && from === "lamp-dormitorio:phase"),
+  );
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, true);
+
+  state = disconnectWire(state, lampWire.id);
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, false);
+  state = connectTerminals(state, lampWire.from, lampWire.to);
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, true);
+
+  const withAddedLamp = addDevice(state, "lamp", 1200, 800);
+  const moved = moveDevice(withAddedLamp, "component-1", 1220, 830);
+  assert.deepEqual(
+    moved.devices.find(({ id }) => id === "component-1"),
+    { id: "component-1", type: "lamp", name: "lamp", x: 1220, y: 830 },
+  );
+});
+
+test("a cable cannot directly short two terminals on one component", () => {
+  const state = createInitialState();
+
+  assert.throws(
+    () =>
+      connectTerminals(
+        state,
+        "lamp-dormitorio:phase",
+        "lamp-dormitorio:neutral",
+      ),
+    /componentes distintos/,
+  );
+});
+
+test("an added lamp responds to its wired branch and protection", () => {
+  let state = addDevice(createInitialState(), "lamp", 1200, 850);
+  state = connectTerminals(
+    state,
+    "breaker-dormitorio:out",
+    "component-1:phase",
+  );
+  state = connectTerminals(
+    state,
+    "differential:neutralOut",
+    "component-1:neutral",
+  );
+
+  assert.equal(getLampStates(state)["component-1"], true);
+  assert.equal(
+    getLampStates(toggleDevice(state, "breaker-dormitorio"))["component-1"],
+    false,
+  );
+});

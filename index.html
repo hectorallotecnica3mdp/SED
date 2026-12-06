@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
+    />
+    <title>Casa en práctica | Banco de circuitos</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Casa en práctica, inicio">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M5 14.5 16 5l11 9.5v12H5v-12Z" />
+              <path d="M13 26.5v-8h6v8M16 9v5m-2.5-2.5h5" />
+            </svg>
+          </span>
+          <span>casa <b>en práctica</b></span>
+        </a>
+        <div class="topbar-center">
+          <span class="crumb">LABORATORIO</span><span class="crumb-separator">/</span>
+          <span>Esquema de iluminación</span>
+        </div>
+        <div id="simulation-status" class="simulation-status" data-state="off">
+          <span class="status-pulse" aria-hidden="true"></span>
+          <span id="house-status">Simulación lista</span>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow"><span>02</span> CIRCUITOS DOMICILIARIOS</p>
+            <h1>Banco de <em>circuitos</em></h1>
+            <p class="intro-description">
+              Accioná las llaves, seguí los conductores y observá cómo responde
+              cada lámpara. Mové los componentes o conectá otros terminales.
+            </p>
+          </div>
+          <div class="quick-guide">
+            <span class="guide-key" aria-hidden="true">⌘</span>
+            <span><b>Interactivo</b><small>Arrastrá para mover · terminal a terminal para conectar</small></span>
+          </div>
+        </section>
+
+        <section class="editor" aria-label="Editor de circuitos">
+          <aside class="library" aria-labelledby="library-title">
+            <div class="library-heading">
+              <div>
+                <p class="eyebrow">COMPONENTES</p>
+                <h2 id="library-title">Biblioteca</h2>
+              </div>
+              <span class="library-count">6</span>
+            </div>
+            <p class="library-hint">Arrastrá al esquema o hacé clic para agregar; después podés moverlo.</p>
+
+            <section class="library-group" aria-labelledby="control-group-title">
+              <h3 id="control-group-title">Mando e iluminación</h3>
+              <button class="palette-item" type="button" data-add-type="simple">
+                <span class="palette-icon palette-switch simple-icon" aria-hidden="true"><i></i></span>
+                <span><b>Interruptor simple</b><small>1 punto de mando</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <button class="palette-item" type="button" data-add-type="combination">
+                <span class="palette-icon palette-switch combo-icon" aria-hidden="true"><i></i><i></i></span>
+                <span><b>Combinación</b><small>2 puntos de mando</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <button class="palette-item" type="button" data-add-type="cross">
+                <span class="palette-icon palette-switch cross-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span><b>Llave de cruz</b><small>3 o más puntos</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <button class="palette-item" type="button" data-add-type="lamp">
+                <span class="palette-icon palette-lamp" aria-hidden="true"><i></i></span>
+                <span><b>Lámpara</b><small>2 terminales</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+            </section>
+
+            <section class="library-group" aria-labelledby="protection-group-title">
+              <h3 id="protection-group-title">Protecciones</h3>
+              <button class="palette-item" type="button" data-add-type="breaker">
+                <span class="palette-icon palette-breaker" aria-hidden="true"><i></i></span>
+                <span><b>Termomagnética</b><small>1 polo · didáctica</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <button class="palette-item" type="button" data-add-type="differential">
+                <span class="palette-icon palette-differential" aria-hidden="true"><i></i><i></i></span>
+                <span><b>Diferencial</b><small>2 polos · didáctica</small></span>
+                <span class="add-mark" aria-hidden="true">+</span>
+              </button>
+            </section>
+
+            <div class="wire-help">
+              <span class="wire-help-icon" aria-hidden="true">↗</span>
+              <p><b>Para conectar</b><span>Seleccioná un borne y después otro. Tocá un cable para seleccionarlo y quitarlo.</span></p>
+            </div>
+            <button id="reset-button" class="reset-button" type="button">
+              <span aria-hidden="true">↻</span> Rearmar protecciones
+            </button>
+          </aside>
+
+          <section class="workbench" aria-label="Área de trabajo">
+            <div class="workbench-toolbar">
+              <div class="canvas-title">
+                <span class="canvas-dot" aria-hidden="true"></span>
+                <b>ESQUEMA RESIDENCIAL</b>
+                <span class="canvas-separator">·</span>
+                <span>4 circuitos</span>
+              </div>
+              <div class="toolbar-actions">
+                <span class="zoom-label">100%</span>
+                <button id="remove-wire" class="toolbar-button" type="button" disabled>
+                  Quitar cable
+                </button>
+              </div>
+            </div>
+            <div class="canvas-viewport">
+              <svg
+                id="schematic"
+                class="schematic"
+                viewBox="0 0 1400 1100"
+                role="application"
+                aria-label="Grilla de circuitos interactiva; arrastrá componentes para moverlos y conectá terminales"
+                tabindex="0"
+              >
+                <defs>
+                  <pattern id="minor-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <path d="M24 0H0V24" fill="none" stroke="#262a29" stroke-width="1" />
+                  </pattern>
+                  <pattern id="major-grid" width="120" height="120" patternUnits="userSpaceOnUse">
+                    <rect width="120" height="120" fill="url(#minor-grid)" />
+                    <path d="M120 0H0V120" fill="none" stroke="#323635" stroke-width="1.2" />
+                  </pattern>
+                  <radialGradient id="bulb-glow">
+                    <stop offset="0" stop-color="#ffe390" stop-opacity=".85" />
+                    <stop offset="1" stop-color="#ffe390" stop-opacity="0" />
+                  </radialGradient>
+                  <filter id="light-blur" x="-80%" y="-80%" width="260%" height="260%">
+                    <feGaussianBlur stdDeviation="11" />
+                  </filter>
+                </defs>
+                <rect width="1400" height="1100" fill="#171a19" />
+                <rect width="1400" height="1100" fill="url(#major-grid)" />
+                <g id="wire-layer" aria-label="Conexiones"></g>
+                <g id="device-layer" aria-label="Componentes"></g>
+              </svg>
+            </div>
+            <div class="canvas-footer">
+              <p id="editor-hint" aria-live="polite">Los circuitos del ejemplo están conectados. Accioná una llave o explorá la biblioteca.</p>
+              <div class="wire-legend" aria-label="Colores visuales de los conductores">
+                <span><i class="wire-swatch swatch-phase"></i>Línea</span>
+                <span><i class="wire-swatch swatch-neutral"></i>Retorno</span>
+                <span><i class="wire-swatch swatch-traveler"></i>Viajero</span>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="learning-strip" aria-label="Concepto clave">
+          <span class="learning-mark" aria-hidden="true">02</span>
+          <p><b>Llaves conmutadas</b><span>En combinación y cruz, accionar cualquiera de los puntos de mando cambia el estado de la misma lámpara.</span></p>
+          <span class="learning-spark" aria-hidden="true">✳</span>
+        </section>
+
+        <footer class="disclaimer">
+          <span class="disclaimer-icon" aria-hidden="true">!</span>
+          <p><b>Simulación educativa.</b> El esquema es conceptual y no representa una instalación para ejecutar. Los colores solo distinguen trazos de esta maqueta; no identifican conductores según normativa. No reemplaza asesoramiento profesional ni certifica instalaciones. Las referencias a AEA 90364 y a reglamentaciones locales vigentes deberán verificarse en fuentes oficiales antes de incorporarse.</p>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
