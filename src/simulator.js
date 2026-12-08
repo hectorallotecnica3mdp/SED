@@ -10,6 +10,8 @@ const terminalNames = {
   stove: ["phase", "neutral"],
   airConditioner: ["phase", "neutral"],
   heater: ["phase", "neutral"],
+  socket: ["phase", "neutral", "earth"],
+  earth: ["earth"],
 };
 
 export const loadDefaults = {
@@ -454,14 +456,83 @@ function isReachable(graph, start, target) {
   return false;
 }
 
+export function hasShortCircuit(state) {
+  return isReachable(buildGraph(state), "source:phase", "source:neutral");
+}
+
+function shortCircuitPath(state) {
+  const graph = new Map();
+  const addEdge = (a, b, breakerId = null) => {
+    if (!graph.has(a)) graph.set(a, []);
+    if (!graph.has(b)) graph.set(b, []);
+    graph.get(a).push({ node: b, breakerId });
+    graph.get(b).push({ node: a, breakerId });
+  };
+  for (const wire of state.wires) addEdge(wire.from, wire.to);
+  for (const device of state.devices) {
+    for (const [a, b] of internalConnections(device)) {
+      addEdge(`${device.id}:${a}`, `${device.id}:${b}`, device.type === "breaker" ? device.id : null);
+    }
+  }
+  const start = "source:phase";
+  const target = "source:neutral";
+  const previous = new Map([[start, null]]);
+  const queue = [start];
+  for (let i = 0; i < queue.length && !previous.has(target); i++) {
+    for (const edge of graph.get(queue[i]) || []) {
+      if (!previous.has(edge.node)) {
+        previous.set(edge.node, { node: queue[i], breakerId: edge.breakerId });
+        queue.push(edge.node);
+      }
+    }
+  }
+  if (!previous.has(target)) return null;
+  const path = [];
+  for (let node = target; node !== start;) {
+    const edge = previous.get(node);
+    path.push(edge.breakerId);
+    node = edge.node;
+  }
+  return path;
+}
+
+export function resolveShortCircuit(state) {
+  let current = state;
+  const tripped = [];
+  let path = shortCircuitPath(current);
+  const detected = path !== null;
+  while (path) {
+    let breakerId = null;
+    let bestDistance = -1;
+    path.forEach((id, index) => {
+      const distance = Math.min(index, path.length - 1 - index);
+      if (id && distance > bestDistance) {
+        breakerId = id;
+        bestDistance = distance;
+      }
+    });
+    if (!breakerId) break;
+    const breaker = getDevice(current, breakerId);
+    tripped.push({ id: breaker.id, name: breaker.name });
+    current = {
+      ...current,
+      devices: current.devices.map((device) =>
+        device.id === breakerId ? { ...device, closed: false } : device),
+    };
+    path = shortCircuitPath(current);
+  }
+  return { state: current, detected, tripped, isolated: path === null };
+}
+
 export function getLampStates(state) {
   const graph = buildGraph(state);
   const source = getDevice(state, "source");
+  const shorted = isReachable(graph, "source:phase", "source:neutral");
   const lamps = state.devices.filter(({ type }) => type === "lamp");
   return Object.fromEntries(
     lamps.map((lamp) => [
       lamp.id,
-      isReachable(graph, `${source.id}:phase`, `${lamp.id}:phase`) &&
+      !shorted && isReachable(graph, `${source.id}:phase`, `${lamp.id}:phase`) &&
         isReachable(graph, `${source.id}:neutral`, `${lamp.id}:neutral`),
     ]),
   );
@@ -469,10 +540,11 @@ export function getLampStates(state) {
 
 export function getLoadStates(state) {
   const graph = buildGraph(state);
+  const shorted = isReachable(graph, "source:phase", "source:neutral");
   return Object.fromEntries(
     state.devices.filter(({ type }) => loadDefaults[type]).map((device) => [
       device.id,
-      isReachable(graph, "source:phase", `${device.id}:phase`) &&
+      !shorted && isReachable(graph, "source:phase", `${device.id}:phase`) &&
         isReachable(graph, "source:neutral", `${device.id}:neutral`),
     ]),
   );
@@ -596,7 +668,9 @@ export function connectTerminals(state, from, to, via = []) {
   const firstTerminal = splitTerminalRef(from).terminalName.toLowerCase();
   const secondTerminal = splitTerminalRef(to).terminalName.toLowerCase();
   const kind =
-    firstTerminal.includes("neutral") || secondTerminal.includes("neutral")
+    firstTerminal === "earth" || secondTerminal === "earth"
+      ? "earth"
+      : firstTerminal.includes("neutral") || secondTerminal.includes("neutral")
       ? "neutral"
       : "phase";
   const wire = makeWire(
@@ -690,7 +764,8 @@ export function addDevice(state, type, x, y) {
         : type === "combination" || type === "cross"
           ? { position: false }
           : {};
-  const device = makeDevice(id, type, loadDefaults[type]?.name || type, x, y, extra);
+  const deviceName = loadDefaults[type]?.name || { socket: "Tomacorriente", earth: "Tierra de protección" }[type] || type;
+  const device = makeDevice(id, type, deviceName, x, y, extra);
   return {
     ...state,
     devices: [...state.devices, device],

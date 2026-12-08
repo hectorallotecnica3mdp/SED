@@ -8,16 +8,18 @@ import {
   getLampStates,
   getLoadStates,
   getTerminalNames,
+  hasShortCircuit,
   loadDefaults,
   moveWireBend,
   moveDevice,
   removeDevice,
   resetProtections,
+  resolveShortCircuit,
   setDevicePower,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=11";
-import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=1";
+} from "./simulator.js?v=12";
+import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=2";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1440 };
@@ -96,6 +98,20 @@ const geometry = {
       neutral: { x: 30, y: 122 },
     },
   },
+  socket: {
+    width: 110,
+    height: 110,
+    terminals: {
+      phase: { x: 15, y: 110 },
+      earth: { x: 55, y: 110 },
+      neutral: { x: 95, y: 110 },
+    },
+  },
+  earth: {
+    width: 80,
+    height: 85,
+    terminals: { earth: { x: 40, y: 0 } },
+  },
 };
 for (const type of ["stove", "airConditioner", "heater"]) {
   geometry[type] = {
@@ -111,6 +127,7 @@ for (const type of ["stove", "airConditioner", "heater"]) {
 const shortTerminalNames = {
   phase: "L",
   neutral: "N",
+  earth: "PE",
   in: "IN",
   out: "OUT",
   phaseIn: "L",
@@ -138,6 +155,8 @@ const typeNames = {
   stove: "Cocina eléctrica",
   airConditioner: "Aire acondicionado",
   heater: "Caloventor",
+  socket: "Tomacorriente 2P+T",
+  earth: "Tierra de protección",
 };
 
 let state = createInitialState();
@@ -190,6 +209,11 @@ const elements = {
   powerInput: document.querySelector("#power-input"),
   powerSave: document.querySelector("#power-save"),
   powerMessage: document.querySelector("#power-message"),
+  faultAlert: document.querySelector("#fault-alert"),
+  faultMessage: document.querySelector("#fault-message"),
+  dismissFault: document.querySelector("#dismiss-fault"),
+  floatingMeter: document.querySelector("#floating-meter"),
+  floatingReading: document.querySelector("#floating-reading"),
 };
 
 function svgElement(name, attributes = {}, textContent = "") {
@@ -277,8 +301,29 @@ function componentGroup(device, lampStates, loadStates = {}) {
     drawCrossSwitch(group, device);
   } else if (device.type === "lamp") {
     drawLamp(group, device, Boolean(lampStates[device.id]));
+  } else if (device.type === "socket") {
+    drawSocket(group, device);
+  } else if (device.type === "earth") {
+    drawEarth(group, device);
   } else if (loadDefaults[device.type]) {
     drawAppliance(group, device, Boolean(loadStates[device.id]));
+  }
+
+  function drawSocket(group, device) {
+    addText(group, 55, -9, device.name, "device-label");
+    addRect(group, 3, 0, 104, 100, "socket-plate", 9);
+    addRect(group, 24, 11, 62, 78, "socket-inset", 6);
+    addLine(group, 39, 38, 48, 48, "socket-slot");
+    addLine(group, 71, 38, 62, 48, "socket-slot");
+    addLine(group, 55, 60, 55, 73, "socket-slot");
+  }
+
+  function drawEarth(group, device) {
+    addText(group, 40, -12, device.name, "device-label");
+    addLine(group, 40, 0, 40, 36, "earth-symbol");
+    addLine(group, 14, 36, 66, 36, "earth-symbol");
+    addLine(group, 21, 47, 59, 47, "earth-symbol");
+    addLine(group, 30, 58, 50, 58, "earth-symbol");
   }
 
   function drawAppliance(group, device, isOn) {
@@ -917,6 +962,8 @@ function meterResult() {
 function renderMultimeter() {
   const result = meterResult();
   elements.meterReading.textContent = result.display;
+  elements.floatingReading.textContent = result.display;
+  elements.floatingMeter.hidden = !meterVisible;
   elements.meterHelp.textContent = result.help;
   elements.toggleMeter.textContent = meterVisible ? "Ocultar multímetro" : "Mostrar multímetro";
   elements.multimeterLayer.replaceChildren();
@@ -992,6 +1039,16 @@ function fitZoomToViewport() {
 }
 
 function render() {
+  const fault = resolveShortCircuit(state);
+  state = fault.state;
+  if (fault.detected) {
+    elements.faultAlert.hidden = false;
+    const protections = fault.tripped.map(({ name }) => name).join(", ");
+    elements.faultMessage.textContent = fault.isolated
+      ? `Se abrió: ${protections}. Quitá la conexión defectuosa antes de rearmar.`
+      : `${protections ? `Se abrió: ${protections}. ` : ""}La falla no pudo aislarse con las termomagnéticas disponibles. Quitá la conexión defectuosa.`;
+  }
+  elements.dismissFault.disabled = !elements.faultAlert.hidden && hasShortCircuit(state);
   const views = Object.fromEntries(
     circuits.map((circuit) => [
       circuit.id,
@@ -1002,9 +1059,14 @@ function render() {
   const lightsOn = Object.values(lampStates).filter(Boolean).length;
   const lampCount = Object.keys(lampStates).length;
 
-  elements.simulationStatus.dataset.state = lightsOn > 0 ? "on" : "off";
+  const faultActive = hasShortCircuit(state);
+  elements.simulationStatus.dataset.state = faultActive || !elements.faultAlert.hidden ? "fault" : lightsOn > 0 ? "on" : "off";
   elements.houseStatus.textContent =
-    lightsOn === 0
+    faultActive
+      ? "Cortocircuito no aislado"
+      : !elements.faultAlert.hidden
+        ? "Protección disparada"
+      : lightsOn === 0
       ? "Simulación lista · luces apagadas"
       : `${lightsOn} de ${lampCount} lámparas encendidas`;
 
@@ -1459,6 +1521,12 @@ elements.meterMode.addEventListener("change", () => {
 elements.toggleMeter.addEventListener("click", () => {
   meterVisible = !meterVisible;
   renderMultimeter();
+});
+elements.dismissFault.addEventListener("click", () => {
+  if (!hasShortCircuit(state)) {
+    elements.faultAlert.hidden = true;
+    render();
+  }
 });
 elements.powerForm.addEventListener("submit", (event) => {
   event.preventDefault();

@@ -3,7 +3,7 @@ import {
   internalConnections,
   loadDefaults,
   validateTerminal,
-} from "./simulator.js?v=11";
+} from "./simulator.js?v=12";
 
 export const SUPPLY_VOLTAGE = 220;
 

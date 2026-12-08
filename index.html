@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=12" />
-    <script type="module" src="./src/main.js?v=13"></script>
+    <link rel="stylesheet" href="./styles.css?v=13" />
+    <script type="module" src="./src/main.js?v=14"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -56,7 +56,7 @@
                 <p class="eyebrow">COMPONENTES</p>
                 <h2 id="library-title">Biblioteca</h2>
               </div>
-              <span class="library-count">9</span>
+              <span class="library-count">11</span>
             </div>
             <p class="library-hint">Arrastrá al esquema o hacé clic para agregar; después podés moverlo.</p>
 
@@ -98,6 +98,19 @@
                 <span class="palette-icon" aria-hidden="true">≋</span>
                 <span><b>Caloventor</b><small>2000 W · editable</small></span><span class="add-mark" aria-hidden="true">+</span>
               </button>
+            </section>
+
+            <section class="library-group" aria-labelledby="outlet-group-title">
+              <h3 id="outlet-group-title">Tomacorriente y tierra</h3>
+              <button class="palette-item" type="button" data-add-type="socket">
+                <span class="palette-icon" aria-hidden="true">⋰⏚⋱</span>
+                <span><b>Tomacorriente 2P+T</b><small>220 V · L, N y PE</small></span><span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <button class="palette-item" type="button" data-add-type="earth">
+                <span class="palette-icon" aria-hidden="true">⏚</span>
+                <span><b>Tierra de protección</b><small>Referencia didáctica PE</small></span><span class="add-mark" aria-hidden="true">+</span>
+              </button>
+              <p class="earth-notice">PE: continuidad solamente; tensión y fallas a tierra no simuladas.</p>
             </section>
 
             <section class="instrument-panel" aria-labelledby="multimeter-title">
@@ -173,6 +186,12 @@
                 </button>
               </div>
             </div>
+            <div id="fault-alert" class="fault-alert" role="alert" hidden>
+              <strong>¡Cortocircuito entre fase y neutro!</strong>
+              <span id="fault-message"></span>
+              <button id="dismiss-fault" type="button">Entendido</button>
+            </div>
+            <div class="canvas-frame">
             <div class="canvas-viewport">
               <svg
                 id="schematic"
@@ -222,12 +241,18 @@
                 <g id="multimeter-layer" aria-label="Multímetro didáctico"></g>
               </svg>
             </div>
+            <div id="floating-meter" class="floating-meter" aria-hidden="true">
+              <span>LECTURA MULTÍMETRO</span>
+              <output id="floating-reading">—</output>
+            </div>
+            </div>
             <div class="canvas-footer">
               <p id="editor-hint" aria-live="polite">Los circuitos del ejemplo están conectados. Accioná una llave o explorá la biblioteca.</p>
               <div class="wire-legend" aria-label="Colores visuales de los conductores">
                 <span><i class="wire-swatch swatch-phase"></i>Línea</span>
                 <span><i class="wire-swatch swatch-neutral"></i>Retorno</span>
                 <span><i class="wire-swatch swatch-traveler"></i>Viajero</span>
+                <span><i class="wire-swatch swatch-earth"></i>PE</span>
               </div>
             </div>
           </section>

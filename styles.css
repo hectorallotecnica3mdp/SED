@@ -292,6 +292,22 @@ h2 {
   line-height: 1.45;
 }
 
+.earth-notice {
+  margin: 8px 3px 12px;
+  color: #bdc9c0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.simulation-status[data-state="fault"] {
+  border-color: #b75a48;
+  color: #ffd1bc;
+}
+
+.simulation-status[data-state="fault"] .status-pulse {
+  background: #fa7760;
+}
+
 .library-group {
   margin-bottom: 13px;
 }
@@ -620,6 +636,10 @@ h2 {
   cursor: not-allowed;
 }
 
+.canvas-frame {
+  position: relative;
+}
+
 .canvas-viewport {
   height: min(68vh, 700px);
   min-height: 470px;
@@ -628,6 +648,94 @@ h2 {
   scrollbar-color: #3b4340 #1b1f1e;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
+}
+
+.fault-alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #702b25;
+  color: #fff3e9;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.fault-alert[hidden],
+.floating-meter[hidden] {
+  display: none;
+}
+
+.fault-alert button {
+  padding: 5px 10px;
+  border: 1px solid #ffd1bc;
+  border-radius: 4px;
+  background: #471a17;
+  color: white;
+  cursor: pointer;
+}
+
+.fault-alert button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.floating-meter {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1;
+  min-width: 180px;
+  max-width: min(280px, 70%);
+  padding: 9px 14px;
+  border: 2px solid #cfa536;
+  border-radius: 9px;
+  background: #202a22;
+  box-shadow: 0 4px 12px #0009;
+  pointer-events: none;
+}
+
+.floating-meter span {
+  display: block;
+  margin-bottom: 4px;
+  color: #f3de93;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.floating-meter output {
+  display: block;
+  padding: 7px;
+  border-radius: 4px;
+  background: #c1d9a8;
+  color: #162317;
+  font: 700 clamp(20px, 3vw, 36px) monospace;
+  overflow-wrap: anywhere;
+}
+
+.socket-plate {
+  fill: #e6e9e3;
+  stroke: #8d9991;
+  stroke-width: 3;
+}
+
+.socket-inset {
+  fill: #f8faf5;
+  stroke: #a4aea7;
+  stroke-width: 2;
+}
+
+.socket-slot {
+  stroke: #29332d;
+  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+.earth-symbol {
+  stroke: #a6d8a0;
+  stroke-linecap: round;
+  stroke-width: 5;
 }
 
 .canvas-viewport.is-drop-target .schematic {
@@ -812,6 +920,10 @@ h2 {
 
 .swatch-traveler {
   background: #e2b35e;
+}
+
+.swatch-earth {
+  background: #75b96b;
 }
 
 .learning-strip {
@@ -1234,6 +1346,10 @@ h2 {
   stroke: #b08d54;
 }
 
+.wire-earth {
+  stroke: #75b96b;
+}
+
 .wire-general {
   stroke: #777f7a;
 }
@@ -1421,8 +1537,7 @@ h2 {
   }
 
   .library-hint,
-  .wire-help,
-  .reset-button {
+  .wire-help {
     display: none;
   }
 
