@@ -1,5 +1,6 @@
 const terminalNames = {
   source: ["phase", "neutral"],
+  meter: ["phaseIn", "phaseOut", "neutralIn", "neutralOut"],
   breaker: ["phaseIn", "neutralIn", "phaseOut", "neutralOut"],
   differential: ["phaseIn", "neutralIn", "phaseOut", "neutralOut"],
   simple: ["in", "out"],
@@ -52,7 +53,7 @@ function makeWire(id, from, to, circuitId = "general", kind = "phase", via = [])
 }
 
 function createDemoDevices() {
-  return [
+  const devices = [
     makeDevice("source", "source", "Alimentación", 60, 80),
     makeDevice("main", "breaker", "Interruptor general", 192, 80, {
       closed: true,
@@ -117,6 +118,18 @@ function createDemoDevices() {
     }),
     makeDevice("lamp-dormitorio2", "lamp", "Luz dormitorio 2", 1280, 890, {
       circuitId: "dormitorio2",
+    }),
+  ].map((device) =>
+    device.id === "source"
+      ? { ...device, x: 30, y: 100 }
+      : { ...device, y: device.y + 340 },
+  );
+  devices.find(({ id }) => id === "main").name = "Interruptor seccional";
+  return [
+    ...devices,
+    makeDevice("meter", "meter", "Medidor monofásico", 180, 50),
+    makeDevice("principal", "breaker", "Interruptor principal", 510, 70, {
+      closed: true,
     }),
   ];
 }
@@ -333,12 +346,40 @@ function createDemoWires() {
 }
 
 export function createInitialState() {
-  const wires = createDemoWires();
+  const wires = createDemoWires().map((wire) => {
+    if (wire.from === "source:phase") {
+      return {
+        ...wire,
+        from: "principal:phaseOut",
+        via: [{ x: 536, y: 337 }, { x: 175, y: 337 }, { x: 175, y: 443 }, { x: 218, y: 443 }],
+      };
+    }
+    if (wire.from === "source:neutral") {
+      return {
+        ...wire,
+        from: "principal:neutralOut",
+        via: [{ x: 588, y: 345 }, { x: 270, y: 345 }, { x: 270, y: 443 }],
+      };
+    }
+    return { ...wire, via: wire.via.map(({ x, y }) => ({ x, y: y + 340 })) };
+  });
+  let nextWireId = wires.length + 1;
+  const addSupplyWire = (from, to, kind, via) => {
+    wires.push(makeWire(`wire-${nextWireId++}`, from, to, "general", kind, via));
+  };
+  addSupplyWire("source:phase", "meter:phaseIn", "phase",
+    [{ x: 155, y: 128 }, { x: 155, y: 240 }, { x: 227, y: 240 }]);
+  addSupplyWire("source:neutral", "meter:neutralIn", "neutral",
+    [{ x: 145, y: 160 }, { x: 145, y: 255 }, { x: 285, y: 255 }]);
+  addSupplyWire("meter:phaseOut", "principal:phaseIn", "phase",
+    [{ x: 255, y: 307 }, { x: 435, y: 307 }, { x: 435, y: 93 }]);
+  addSupplyWire("meter:neutralOut", "principal:neutralIn", "neutral",
+    [{ x: 313, y: 315 }, { x: 450, y: 315 }, { x: 450, y: 99 }, { x: 588, y: 99 }]);
   return {
     devices: createDemoDevices(),
     wires,
     nextDeviceId: 1,
-    nextWireId: wires.length + 1,
+    nextWireId,
   };
 }
 
@@ -370,6 +411,12 @@ function validateTerminal(state, terminalRef) {
 }
 
 function internalConnections(device) {
+  if (device.type === "meter") {
+    return [
+      ["phaseIn", "phaseOut"],
+      ["neutralIn", "neutralOut"],
+    ];
+  }
   if (device.type === "breaker" && device.closed) {
     return [
       ["phaseIn", "phaseOut"],
@@ -463,12 +510,20 @@ export function getCircuitView(state, circuitId) {
   }
 
   const lampOn = getLampStates(state)[circuit.lampId] || false;
+  const meter = state.devices.find(({ id }) => id === "meter");
+  const principal = state.devices.find(({ id }) => id === "principal");
   const main = state.devices.find(({ id }) => id === "main");
   const differential = state.devices.find(({ id }) => id === "differential");
   const breaker = state.devices.find(({ id }) => id === circuit.breakerId);
   const lamp = state.devices.find(({ id }) => id === circuit.lampId);
   let explanation = `${circuit.name}: circuito abierto.`;
-  if (!main) {
+  if (!meter) {
+    explanation = "Falta el medidor.";
+  } else if (!principal) {
+    explanation = "Falta el interruptor principal.";
+  } else if (!principal.closed) {
+    explanation = "El interruptor principal está abierto.";
+  } else if (!main) {
     explanation = "Falta el interruptor general.";
   } else if (!main.closed) {
     explanation = "El interruptor general está abierto.";
@@ -485,7 +540,7 @@ export function getCircuitView(state, circuitId) {
   } else if (lampOn) {
     explanation = `${circuit.name}: lámpara encendida.`;
   } else {
-    explanation = `${circuit.name}: revisá las posiciones de las llaves.`;
+    explanation = `${circuit.name}: revisá las conexiones y las posiciones de las llaves.`;
   }
 
   return { lampOn, explanation };

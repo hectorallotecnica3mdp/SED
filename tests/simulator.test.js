@@ -69,6 +69,31 @@ test("general and branch protections interrupt only their intended circuits", ()
   assert.equal(getCircuitView(resetProtections(oneBranchOpen), "estar").lampOn, true);
 });
 
+test("the meter and principal breaker feed all the sectional circuits", () => {
+  let state = createInitialState();
+  for (const id of ["switch-dormitorio", "switch-estar-a"]) {
+    state = toggleDevice(state, id);
+  }
+  assert.equal(getCircuitView(state, "dormitorio").lampOn, true);
+  assert.equal(getCircuitView(state, "estar").lampOn, true);
+
+  const opened = toggleDevice(state, "principal");
+  assert.equal(getCircuitView(opened, "dormitorio").lampOn, false);
+  assert.equal(getCircuitView(opened, "estar").lampOn, false);
+  assert.match(getCircuitView(opened, "estar").explanation, /interruptor principal está abierto/);
+  assert.equal(getCircuitView(resetProtections(opened), "estar").lampOn, true);
+
+  for (const terminal of ["phaseIn", "neutralIn"]) {
+    const wire = state.wires.find(({ to }) => to === `meter:${terminal}`);
+    const disconnected = disconnectWire(state, wire.id);
+    assert.equal(getCircuitView(disconnected, "dormitorio").lampOn, false);
+    assert.equal(getCircuitView(disconnected, "estar").lampOn, false);
+  }
+  const removed = removeDevice(state, "meter");
+  assert.equal(getCircuitView(removed, "estar").lampOn, false);
+  assert.match(getCircuitView(removed, "estar").explanation, /Falta el medidor/);
+});
+
 test("a user can add a component, connect terminals, and break a live path", () => {
   let state = createInitialState();
   state = toggleDevice(state, "switch-dormitorio");
@@ -202,7 +227,7 @@ test("a cable bend can be dragged and keeps the circuit connected", () => {
   const movedCable = bent.wires.find(({ id }) => id === cable.id);
 
   assert.deepEqual(movedCable.via[0], { x: 920, y: 505 });
-  assert.deepEqual(movedCable.via[1], { x: 880, y: 560 });
+  assert.deepEqual(movedCable.via[1], { x: 880, y: 900 });
   assert.equal(movedCable.curved, true);
   assert.equal(getCircuitView(bent, "dormitorio").lampOn, true);
 });

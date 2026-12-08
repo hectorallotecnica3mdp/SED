@@ -13,10 +13,10 @@ import {
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=7";
+} from "./simulator.js?v=8";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
-const schematicDimensions = { width: 1400, height: 1100 };
+const schematicDimensions = { width: 1400, height: 1440 };
 const circuits = getCircuits();
 const geometry = {
   source: {
@@ -25,6 +25,16 @@ const geometry = {
     terminals: {
       phase: { x: 100, y: 28 },
       neutral: { x: 100, y: 60 },
+    },
+  },
+  meter: {
+    width: 180,
+    height: 245,
+    terminals: {
+      phaseIn: { x: 47, y: 174 },
+      phaseOut: { x: 75, y: 174 },
+      neutralIn: { x: 105, y: 174 },
+      neutralOut: { x: 133, y: 174 },
     },
   },
   breaker: {
@@ -104,6 +114,7 @@ const shortTerminalNames = {
 
 const typeNames = {
   source: "Alimentación",
+  meter: "Medidor monofásico",
   breaker: "Interruptor termomagnético",
   differential: "Diferencial",
   simple: "Interruptor simple",
@@ -218,6 +229,8 @@ function componentGroup(device, lampStates) {
 
   if (device.type === "source") {
     drawSource(group, device);
+  } else if (device.type === "meter") {
+    drawMeter(group);
   } else if (device.type === "breaker") {
     drawBreaker(group, device);
   } else if (device.type === "differential") {
@@ -245,14 +258,38 @@ function drawSource(group) {
   addRect(group, 28, 57, 44, 13, "source-neutral", 2);
 }
 
+function drawMeter(group) {
+  const { width, height } = geometry.meter;
+  addText(group, width / 2, -9, "MEDIDOR MONOFÁSICO", "device-label");
+  group.append(svgElement("image", {
+    href: "./assets/medidor-monofasico.webp",
+    x: 0,
+    y: 0,
+    width,
+    height,
+    preserveAspectRatio: "none",
+    role: "img",
+    "aria-label": "Imagen de un medidor monofásico electrónico",
+  }));
+}
+
 function drawPanel(parent) {
+  const supply = svgElement("g", { class: "supply-assembly" });
+  addRect(supply, 164, 24, 212, 284, "panel-cabinet", 9);
+  addText(supply, 180, 39, "CAJA DEL MEDIDOR", "panel-heading", "start");
+  addRect(supply, 470, 24, 180, 310, "panel-cabinet", 9);
+  addRect(supply, 483, 48, 154, 272, "panel-backplate", 4);
+  addText(supply, 482, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
+  addRect(supply, 490, 190, 140, 24, "din-rail", 3);
+  parent.append(supply);
   const group = svgElement("g", {
     class: "panel-assembly",
-    "aria-label": "Tablero principal con protecciones sobre riel DIN",
+    transform: "translate(0 340)",
+    "aria-label": "Tablero seccional con protecciones sobre riel DIN",
   });
   addRect(group, 24, 24, 950, 386, "panel-cabinet", 9);
   addRect(group, 40, 45, 918, 345, "panel-backplate", 4);
-  addText(group, 60, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
+  addText(group, 60, 39, "TABLERO SECCIONAL", "panel-heading", "start");
   addText(group, 60, 57, "PROTECCIONES · VISTA DIDÁCTICA", "panel-subtitle", "start");
   addRect(group, 72, 195, 870, 24, "din-rail", 3);
   for (let x = 82; x <= 926; x += 24) {
@@ -421,6 +458,9 @@ function addCircle(parent, cx, cy, r, className, extra = {}) {
 }
 
 function terminalLabelPosition(point, terminalName, device) {
+  if (device.type === "meter") {
+    return { x: point.x, y: point.y + 17, anchor: "middle" };
+  }
   if (device.type === "breaker" || device.type === "differential") {
     const isInput = point.y < geometry[device.type].height / 2;
     return {
