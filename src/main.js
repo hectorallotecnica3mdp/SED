@@ -895,19 +895,20 @@ function contactDescription(contact) {
   return `el borne ${shortTerminalNames[terminalName]} de ${device.name}`;
 }
 
-function contactAtPoint(event) {
+function contactAtPoint(point) {
   const matrix = elements.svg.getScreenCTM();
   const screenPoint = (x, y) => ({
     x: matrix.a * x + matrix.c * y + matrix.e,
     y: matrix.b * x + matrix.d * y + matrix.f,
   });
+  const target = screenPoint(point.x, point.y);
   let closest = null;
   let distance = 18;
   for (const device of state.devices) {
     for (const terminalName of getTerminalNames(device.type)) {
       const point = terminalPoint(device, terminalName);
       const screen = screenPoint(point.x, point.y);
-      const current = Math.hypot(event.clientX - screen.x, event.clientY - screen.y);
+      const current = Math.hypot(target.x - screen.x, target.y - screen.y);
       if (current < distance) {
         distance = current;
         closest = { kind: "terminal", ref: terminalReference(device.id, terminalName) };
@@ -924,7 +925,7 @@ function contactAtPoint(event) {
     for (let i = 0; i <= steps; i++) {
       const point = path.getPointAtLength(length * i / steps);
       const screen = screenPoint(point.x, point.y);
-      const current = Math.hypot(event.clientX - screen.x, event.clientY - screen.y);
+      const current = Math.hypot(target.x - screen.x, target.y - screen.y);
       if (current < distance) {
         distance = current;
         closest = { kind: "wire", id: wire.id, fraction: i / steps };
@@ -977,19 +978,32 @@ function renderMultimeter() {
   for (const [name, probe] of Object.entries(probes)) {
     const point = probePosition(probe);
     const startX = name === "red" ? 1115 : 1030;
+    const scale = 1 / zoomScale;
+    const side = name === "red" ? -12 : 12;
+    const direction = point.y * zoomScale < 42 ? -1 : 1;
+    const handleY = point.y - direction * 30 * scale;
+    const handleX = point.x + side * scale;
     layer.append(svgElement("path", {
-      d: `M${startX},230 C${startX},280 ${point.x},${point.y + 45} ${point.x},${point.y}`,
+      d: `M${startX},230 C${startX},280 ${handleX},${handleY + 45} ${handleX},${handleY}`,
       class: `probe-lead ${name}`,
     }));
-    layer.append(svgElement("circle", {
-      cx: point.x,
-      cy: point.y,
-      r: Math.max(10, 12 / zoomScale),
-      class: `meter-probe ${name}`,
+    const handle = svgElement("g", {
+      transform: `translate(${point.x} ${point.y}) scale(${scale} ${direction * scale})`,
+      class: "meter-probe",
       "data-probe": name,
       role: "button",
       "aria-label": `Punta ${name === "red" ? "roja" : "negra"}; arrastrar hasta un borne o cable`,
+    });
+    handle.append(svgElement("rect", {
+      x: side - 11, y: -38, width: 22, height: 27, class: "probe-hit-area",
     }));
+    handle.append(svgElement("rect", {
+      x: side - 3, y: -30, width: 6, height: 20, rx: 3, class: `probe-handle ${name}`,
+    }));
+    handle.append(svgElement("path", {
+      d: `M${side - 1.6},-10 L${side + 1.6},-10 L0,0 Z`, class: "probe-tip",
+    }));
+    layer.append(handle);
   }
 }
 
@@ -1018,6 +1032,7 @@ function applyZoom(scale, keepCenter = false) {
   elements.zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
   elements.zoomOut.disabled = zoomScale <= 0.15;
   elements.zoomIn.disabled = zoomScale >= 1.75;
+  renderMultimeter();
 
   if (keepCenter) {
     elements.viewport.scrollLeft =
@@ -1156,11 +1171,15 @@ function pointerDown(event) {
     clearDraftWire();
     const name = probe.dataset.probe;
     const position = probePosition(probes[name]);
+    const pointer = toSchematicPoint(event);
     probes[name].x = position.x;
     probes[name].y = position.y;
     probes[name].contact = null;
     meterWireId = null;
-    drag = { kind: "probe", name, pointerId: event.pointerId };
+    drag = {
+      kind: "probe", name, pointerId: event.pointerId,
+      offsetX: pointer.x - position.x, offsetY: pointer.y - position.y,
+    };
     if (event.isTrusted && elements.svg.setPointerCapture) {
       elements.svg.setPointerCapture(event.pointerId);
     }
@@ -1255,8 +1274,8 @@ function pointerMove(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   if (drag.kind === "probe") {
     const point = toSchematicPoint(event);
-    probes[drag.name].x = point.x;
-    probes[drag.name].y = point.y;
+    probes[drag.name].x = point.x - drag.offsetX;
+    probes[drag.name].y = point.y - drag.offsetY;
     renderMultimeter();
     return;
   }
@@ -1305,11 +1324,12 @@ function pointerUp(event) {
   const dragged = drag;
   drag = null;
   if (dragged.kind === "probe") {
-    const point = toSchematicPoint(event);
+    const pointer = toSchematicPoint(event);
+    const point = { x: pointer.x - dragged.offsetX, y: pointer.y - dragged.offsetY };
     const probe = probes[dragged.name];
     probe.x = point.x;
     probe.y = point.y;
-    probe.contact = contactAtPoint(event);
+    probe.contact = contactAtPoint(point);
     setHint(probe.contact
       ? `Punta ${dragged.name === "red" ? "roja" : "negra"} apoyada en ${contactDescription(probe.contact)}.`
       : "Punta libre: acercala a un borne o cable para medir.");

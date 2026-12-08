@@ -869,9 +869,12 @@ h2 {
 
 .probe-lead.red { stroke: #ef5959; }
 .probe-lead.black { stroke: #141816; }
-.meter-probe { cursor: grab; touch-action: none; stroke: #f4f4ed; stroke-width: 3; }
-.meter-probe.red { fill: #e03d3d; }
-.meter-probe.black { fill: #161a18; }
+.meter-probe { cursor: grab; touch-action: none; }
+.probe-hit-area { fill: transparent; pointer-events: all; }
+.probe-handle { pointer-events: none; }
+.probe-handle.red { fill: #e03d3d; }
+.probe-handle.black { fill: #161a18; stroke: #ccc; stroke-width: .8; }
+.probe-tip { fill: #e8ece8; stroke: #4a514c; stroke-width: .5; pointer-events: none; }
 
 .canvas-footer {
   display: flex;
