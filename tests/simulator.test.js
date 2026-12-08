@@ -126,7 +126,7 @@ test("a user can add a component, connect terminals, and break a live path", () 
   const moved = moveDevice(withAddedLamp, "component-1", 1220, 830);
   assert.deepEqual(
     moved.devices.find(({ id }) => id === "component-1"),
-    { id: "component-1", type: "lamp", name: "lamp", x: 1220, y: 830 },
+    { id: "component-1", type: "lamp", name: "Lámpara", x: 1220, y: 830, powerW: 9 },
   );
 });
 

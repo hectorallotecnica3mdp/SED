@@ -669,6 +669,102 @@ h2 {
   pointer-events: none;
 }
 
+.instrument-panel {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid #46534b;
+  border-radius: 7px;
+  background: #222b26;
+  color: #dce5dd;
+  font-size: 11px;
+}
+
+.instrument-panel h3,
+.instrument-panel p {
+  margin: 0;
+}
+
+.instrument-panel label,
+.instrument-panel p {
+  color: #bdc9c0;
+  line-height: 1.4;
+}
+
+.instrument-panel select,
+.instrument-panel input,
+.instrument-panel button {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #6c7d71;
+  border-radius: 4px;
+  background: #18211c;
+  color: #edf5ed;
+  font-size: 12px;
+}
+
+.instrument-panel button:disabled,
+.instrument-panel input:disabled {
+  opacity: .5;
+}
+
+#multimeter-reading {
+  padding: 8px;
+  border-radius: 4px;
+  background: #c1d9a8;
+  color: #162317;
+  font: 700 16px monospace;
+  overflow-wrap: anywhere;
+}
+
+.appliance-body {
+  fill: #d3d8d1;
+  stroke: #f3f5ef;
+  stroke-width: 3;
+}
+
+.appliance-screen {
+  fill: #45554a;
+}
+
+.appliance-label {
+  fill: #263b2b;
+  font: 700 11px "Segoe UI", sans-serif;
+}
+
+.instrument-body {
+  fill: #e3b640;
+  stroke: #765a19;
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.instrument-display {
+  fill: #c1d9a8;
+  stroke: #384b32;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.instrument-text {
+  fill: #18271b;
+  font: 700 14px monospace;
+  pointer-events: none;
+}
+
+.probe-lead {
+  fill: none;
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.probe-lead.red { stroke: #ef5959; }
+.probe-lead.black { stroke: #141816; }
+.meter-probe { cursor: grab; touch-action: none; stroke: #f4f4ed; stroke-width: 3; }
+.meter-probe.red { fill: #e03d3d; }
+.meter-probe.black { fill: #161a18; }
+
 .canvas-footer {
   display: flex;
   min-height: 34px;

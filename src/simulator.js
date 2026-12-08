@@ -7,6 +7,16 @@ const terminalNames = {
   combination: ["common", "travelerA", "travelerB"],
   cross: ["leftA", "leftB", "rightA", "rightB"],
   lamp: ["phase", "neutral"],
+  stove: ["phase", "neutral"],
+  airConditioner: ["phase", "neutral"],
+  heater: ["phase", "neutral"],
+};
+
+export const loadDefaults = {
+  lamp: { name: "Lámpara", powerW: 9 },
+  stove: { name: "Cocina eléctrica", powerW: 2000 },
+  airConditioner: { name: "Aire acondicionado", powerW: 1500 },
+  heater: { name: "Caloventor", powerW: 2000 },
 };
 
 const demoCircuits = [
@@ -41,7 +51,8 @@ const demoCircuits = [
 ];
 
 function makeDevice(id, type, name, x, y, extra = {}) {
-  const device = { id, type, name, x, y, ...extra };
+  const power = loadDefaults[type] ? { powerW: loadDefaults[type].powerW } : {};
+  const device = { id, type, name, x, y, ...power, ...extra };
   if (!terminalNames[type]) {
     throw new RangeError(`Componente desconocido: ${type}`);
   }
@@ -355,7 +366,7 @@ function splitTerminalRef(terminalRef) {
   };
 }
 
-function validateTerminal(state, terminalRef) {
+export function validateTerminal(state, terminalRef) {
   const { deviceId, terminalName } = splitTerminalRef(terminalRef);
   const device = getDevice(state, deviceId);
   if (!terminalNames[device.type].includes(terminalName)) {
@@ -363,7 +374,7 @@ function validateTerminal(state, terminalRef) {
   }
 }
 
-function internalConnections(device) {
+export function internalConnections(device) {
   if (device.type === "meter") {
     return [
       ["phaseIn", "phaseOut"],
@@ -454,6 +465,30 @@ export function getLampStates(state) {
         isReachable(graph, `${source.id}:neutral`, `${lamp.id}:neutral`),
     ]),
   );
+}
+
+export function getLoadStates(state) {
+  const graph = buildGraph(state);
+  return Object.fromEntries(
+    state.devices.filter(({ type }) => loadDefaults[type]).map((device) => [
+      device.id,
+      isReachable(graph, "source:phase", `${device.id}:phase`) &&
+        isReachable(graph, "source:neutral", `${device.id}:neutral`),
+    ]),
+  );
+}
+
+export function setDevicePower(state, deviceId, powerW) {
+  const device = getDevice(state, deviceId);
+  if (!loadDefaults[device.type] || !Number.isFinite(powerW) || powerW <= 0) {
+    throw new RangeError("Ingresá una potencia mayor que cero para una carga.");
+  }
+  return {
+    ...state,
+    devices: state.devices.map((item) =>
+      item.id === deviceId ? { ...item, powerW } : item,
+    ),
+  };
 }
 
 export function getCircuitView(state, circuitId) {
@@ -655,7 +690,7 @@ export function addDevice(state, type, x, y) {
         : type === "combination" || type === "cross"
           ? { position: false }
           : {};
-  const device = makeDevice(id, type, type, x, y, extra);
+  const device = makeDevice(id, type, loadDefaults[type]?.name || type, x, y, extra);
   return {
     ...state,
     devices: [...state.devices, device],

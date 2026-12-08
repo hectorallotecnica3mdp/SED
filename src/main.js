@@ -6,14 +6,18 @@ import {
   getCircuitView,
   getCircuits,
   getLampStates,
+  getLoadStates,
   getTerminalNames,
+  loadDefaults,
   moveWireBend,
   moveDevice,
   removeDevice,
   resetProtections,
+  setDevicePower,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=10";
+} from "./simulator.js?v=11";
+import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=1";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1440 };
@@ -93,6 +97,16 @@ const geometry = {
     },
   },
 };
+for (const type of ["stove", "airConditioner", "heater"]) {
+  geometry[type] = {
+    width: 120,
+    height: 100,
+    terminals: {
+      phase: { x: 25, y: 100 },
+      neutral: { x: 95, y: 100 },
+    },
+  };
+}
 
 const shortTerminalNames = {
   phase: "L",
@@ -121,6 +135,9 @@ const typeNames = {
   combination: "Combinación",
   cross: "Llave de cruz",
   lamp: "Lámpara",
+  stove: "Cocina eléctrica",
+  airConditioner: "Aire acondicionado",
+  heater: "Caloventor",
 };
 
 let state = createInitialState();
@@ -129,6 +146,13 @@ let draftWirePoints = [];
 let selectedWireId = null;
 let selectedDeviceId = null;
 let drag = null;
+let meterVisible = true;
+let meterMode = "voltage";
+let meterWireId = null;
+const probes = {
+  red: { x: 1230, y: 270, contact: null },
+  black: { x: 1320, y: 270, contact: null },
+};
 let zoomScale = 1;
 let fitZoomEnabled = true;
 let hintMessage =
@@ -146,6 +170,7 @@ const elements = {
   lampLayer: document.querySelector("#lamp-layer"),
   lampConnectionLayer: document.querySelector("#lamp-connection-layer"),
   terminalLayer: document.querySelector("#terminal-layer"),
+  multimeterLayer: document.querySelector("#multimeter-layer"),
   zoomLabel: document.querySelector("#zoom-label"),
   zoomIn: document.querySelector("#zoom-in"),
   zoomOut: document.querySelector("#zoom-out"),
@@ -156,6 +181,15 @@ const elements = {
   resetButton: document.querySelector("#reset-button"),
   curveWire: document.querySelector("#curve-wire"),
   cancelWire: document.querySelector("#cancel-wire"),
+  meterMode: document.querySelector("#multimeter-mode"),
+  meterReading: document.querySelector("#multimeter-reading"),
+  meterHelp: document.querySelector("#multimeter-help"),
+  toggleMeter: document.querySelector("#toggle-multimeter"),
+  powerForm: document.querySelector("#power-form"),
+  powerLabel: document.querySelector("#power-label"),
+  powerInput: document.querySelector("#power-input"),
+  powerSave: document.querySelector("#power-save"),
+  powerMessage: document.querySelector("#power-message"),
 };
 
 function svgElement(name, attributes = {}, textContent = "") {
@@ -217,7 +251,7 @@ function terminalFromReference(reference) {
   };
 }
 
-function componentGroup(device, lampStates) {
+function componentGroup(device, lampStates, loadStates = {}) {
   const group = svgElement("g", {
     class: `device-group${selectedDeviceId === device.id ? " is-selected" : ""}`,
     "data-device-id": device.id,
@@ -243,6 +277,17 @@ function componentGroup(device, lampStates) {
     drawCrossSwitch(group, device);
   } else if (device.type === "lamp") {
     drawLamp(group, device, Boolean(lampStates[device.id]));
+  } else if (loadDefaults[device.type]) {
+    drawAppliance(group, device, Boolean(loadStates[device.id]));
+  }
+
+  function drawAppliance(group, device, isOn) {
+    const { width } = geometry[device.type];
+    addText(group, width / 2, -9, device.name, "device-label");
+    addRect(group, 2, 0, width - 4, 94, "appliance-body", 7);
+    addRect(group, 12, 12, width - 24, 38, "appliance-screen", 4);
+    addText(group, width / 2, 36, isOn ? "EN SERVICIO" : "APAGADO", "protection-test-label");
+    addText(group, width / 2, 70, `${device.powerW} W`, "appliance-label");
   }
 
   return group;
@@ -684,11 +729,11 @@ function renderWires(views = null, lampStates = null) {
   }
 }
 
-function renderDevices(lampStates) {
+function renderDevices(lampStates, loadStates) {
   elements.deviceLayer.replaceChildren();
   for (const device of state.devices) {
     if (device.type === "lamp") continue;
-    elements.deviceLayer.append(componentGroup(device, lampStates));
+    elements.deviceLayer.append(componentGroup(device, lampStates, loadStates));
   }
 }
 
@@ -762,6 +807,156 @@ function renderTerminalLayer() {
   }
 }
 
+function contactReference(probe) {
+  if (!probe.contact) return null;
+  if (probe.contact.kind === "terminal") {
+    const ref = terminalFromReference(probe.contact.ref);
+    if (!state.devices.some(({ id }) => id === ref.deviceId)) {
+      probe.contact = null;
+      return null;
+    }
+    return probe.contact.ref;
+  }
+  const wire = state.wires.find(({ id }) => id === probe.contact.id);
+  if (!wire) {
+    probe.contact = null;
+    return null;
+  }
+  return wire.from;
+}
+
+function probePosition(probe) {
+  if (!contactReference(probe)) return { x: probe.x, y: probe.y };
+  if (probe.contact.kind === "terminal") {
+    const { deviceId, terminalName } = terminalFromReference(probe.contact.ref);
+    const device = state.devices.find(({ id }) => id === deviceId);
+    const point = terminalPoint(device, terminalName);
+    probe.x = point.x;
+    probe.y = point.y;
+    return point;
+  }
+  const path = elements.wireHitLayer.querySelector(`[data-wire-id="${probe.contact.id}"]`);
+  if (!path) return { x: probe.x, y: probe.y };
+  const point = path.getPointAtLength(path.getTotalLength() * probe.contact.fraction);
+  probe.x = point.x;
+  probe.y = point.y;
+  return { x: point.x, y: point.y };
+}
+
+function contactDescription(contact) {
+  if (contact.kind === "wire") return `el cable ${contact.id}`;
+  const { deviceId, terminalName } = terminalFromReference(contact.ref);
+  const device = state.devices.find(({ id }) => id === deviceId);
+  return `el borne ${shortTerminalNames[terminalName]} de ${device.name}`;
+}
+
+function contactAtPoint(event) {
+  const matrix = elements.svg.getScreenCTM();
+  const screenPoint = (x, y) => ({
+    x: matrix.a * x + matrix.c * y + matrix.e,
+    y: matrix.b * x + matrix.d * y + matrix.f,
+  });
+  let closest = null;
+  let distance = 18;
+  for (const device of state.devices) {
+    for (const terminalName of getTerminalNames(device.type)) {
+      const point = terminalPoint(device, terminalName);
+      const screen = screenPoint(point.x, point.y);
+      const current = Math.hypot(event.clientX - screen.x, event.clientY - screen.y);
+      if (current < distance) {
+        distance = current;
+        closest = { kind: "terminal", ref: terminalReference(device.id, terminalName) };
+      }
+    }
+  }
+  if (closest) return closest;
+  distance = 12;
+  for (const wire of state.wires) {
+    const path = elements.wireHitLayer.querySelector(`[data-wire-id="${wire.id}"]`);
+    if (!path) continue;
+    const length = path.getTotalLength();
+    const steps = Math.max(1, Math.ceil(length * zoomScale / 6));
+    for (let i = 0; i <= steps; i++) {
+      const point = path.getPointAtLength(length * i / steps);
+      const screen = screenPoint(point.x, point.y);
+      const current = Math.hypot(event.clientX - screen.x, event.clientY - screen.y);
+      if (current < distance) {
+        distance = current;
+        closest = { kind: "wire", id: wire.id, fraction: i / steps };
+      }
+    }
+  }
+  return closest;
+}
+
+function meterResult() {
+  if (meterMode === "current") {
+    if (!meterWireId || !state.wires.some(({ id }) => id === meterWireId)) {
+      meterWireId = null;
+      return { display: "—", help: "Seleccioná un cable para insertar el amperímetro virtualmente en serie." };
+    }
+    const result = measureCurrent(state, meterWireId);
+    return result.error
+      ? { display: "NO DISPONIBLE", help: result.error }
+      : { display: `${result.value.toFixed(3)} A`, help: "Corriente en el cable seleccionado. Modelo resistivo ideal." };
+  }
+  const red = contactReference(probes.red);
+  const black = contactReference(probes.black);
+  if (!red || !black) {
+    return { display: "—", help: "Arrastrá las puntas roja y negra hasta bornes o cables." };
+  }
+  const result = meterMode === "voltage"
+    ? measureVoltage(state, red, black)
+    : measureContinuity(state, red, black);
+  if (result.error) return { display: "NO DISPONIBLE", help: result.error };
+  return meterMode === "voltage"
+    ? { display: `${result.value.toFixed(1)} V`, help: "Tensión alterna eficaz, modelo didáctico de 220 V." }
+    : { display: result.value ? "CONTINUIDAD" : "SIN CONTINUIDAD", help: "Continuidad de conductores y contactos ideales; no mide resistencia de cargas." };
+}
+
+function renderMultimeter() {
+  const result = meterResult();
+  elements.meterReading.textContent = result.display;
+  elements.meterHelp.textContent = result.help;
+  elements.toggleMeter.textContent = meterVisible ? "Ocultar multímetro" : "Mostrar multímetro";
+  elements.multimeterLayer.replaceChildren();
+  if (!meterVisible) return;
+  const layer = elements.multimeterLayer;
+  addRect(layer, 990, 50, 165, 190, "instrument-body", 12);
+  addText(layer, 1072, 70, "MULTÍMETRO", "instrument-text");
+  addRect(layer, 1002, 81, 141, 40, "instrument-display", 3);
+  addText(layer, 1072, 107, result.display.slice(0, 15), "instrument-text");
+  addText(layer, 1072, 150, meterMode === "voltage" ? "V ~" : meterMode === "current" ? "A ~" : "CONT.", "instrument-text");
+  for (const [name, probe] of Object.entries(probes)) {
+    const point = probePosition(probe);
+    const startX = name === "red" ? 1115 : 1030;
+    layer.append(svgElement("path", {
+      d: `M${startX},230 C${startX},280 ${point.x},${point.y + 45} ${point.x},${point.y}`,
+      class: `probe-lead ${name}`,
+    }));
+    layer.append(svgElement("circle", {
+      cx: point.x,
+      cy: point.y,
+      r: Math.max(10, 12 / zoomScale),
+      class: `meter-probe ${name}`,
+      "data-probe": name,
+      role: "button",
+      "aria-label": `Punta ${name === "red" ? "roja" : "negra"}; arrastrar hasta un borne o cable`,
+    }));
+  }
+}
+
+function renderPowerEditor() {
+  const device = state.devices.find(({ id }) => id === selectedDeviceId);
+  const editable = device && loadDefaults[device.type];
+  elements.powerInput.disabled = !editable;
+  elements.powerSave.disabled = !editable;
+  elements.powerLabel.textContent = editable
+    ? `${device.name}: potencia nominal (W)`
+    : "Seleccioná una lámpara o carga";
+  elements.powerInput.value = editable ? device.powerW : "";
+}
+
 function applyZoom(scale, keepCenter = false) {
   const previousScale = zoomScale;
   const centerX =
@@ -815,11 +1010,13 @@ function render() {
 
   elements.panelLayer.replaceChildren();
   drawPanel(elements.panelLayer);
-  renderDevices(lampStates);
+  renderDevices(lampStates, getLoadStates(state));
   renderWires(views, lampStates);
   renderLamps(lampStates);
   renderLampConnectionStubs(views, lampStates);
   renderTerminalLayer();
+  renderMultimeter();
+  renderPowerEditor();
   elements.editorHint.textContent = hintMessage;
   const selectedWire = state.wires.find(({ id }) => id === selectedWireId);
   elements.curveWire.disabled = !selectedWire;
@@ -891,6 +1088,22 @@ function toSchematicPoint(event) {
 }
 
 function pointerDown(event) {
+  const probe = event.target.closest("[data-probe]");
+  if (probe) {
+    event.preventDefault();
+    clearDraftWire();
+    const name = probe.dataset.probe;
+    const position = probePosition(probes[name]);
+    probes[name].x = position.x;
+    probes[name].y = position.y;
+    probes[name].contact = null;
+    meterWireId = null;
+    drag = { kind: "probe", name, pointerId: event.pointerId };
+    if (event.isTrusted && elements.svg.setPointerCapture) {
+      elements.svg.setPointerCapture(event.pointerId);
+    }
+    return;
+  }
   const terminal = event.target.closest("[data-terminal-ref]");
   if (terminal) {
     event.preventDefault();
@@ -933,7 +1146,10 @@ function pointerDown(event) {
     selectedWireId = wire.dataset.wireId;
     selectedDeviceId = null;
     clearDraftWire();
-    setHint("Conexión seleccionada. Podés curvarla o quitarla.");
+    if (meterMode === "current") selectCurrentWire(selectedWireId);
+    setHint(meterMode === "current"
+      ? "Amperímetro insertado virtualmente en el cable seleccionado."
+      : "Conexión seleccionada. Podés curvarla o quitarla.");
     render();
     elements.svg.focus({ preventScroll: true });
     return;
@@ -975,6 +1191,13 @@ function pointerDown(event) {
 
 function pointerMove(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
+  if (drag.kind === "probe") {
+    const point = toSchematicPoint(event);
+    probes[drag.name].x = point.x;
+    probes[drag.name].y = point.y;
+    renderMultimeter();
+    return;
+  }
   if (drag.kind === "draft-point") {
     if (Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) > 8) {
       drag.moved = true;
@@ -986,6 +1209,7 @@ function pointerMove(event) {
     state = moveWireBend(state, drag.wireId, drag.bendIndex, point.x, point.y);
     renderWires();
     renderLampConnectionStubs();
+    renderMultimeter();
     return;
   }
   const dx = point.x - drag.startX;
@@ -1011,12 +1235,25 @@ function pointerMove(event) {
     );
   renderWires();
   renderLampConnectionStubs();
+  renderMultimeter();
 }
 
 function pointerUp(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   const dragged = drag;
   drag = null;
+  if (dragged.kind === "probe") {
+    const point = toSchematicPoint(event);
+    const probe = probes[dragged.name];
+    probe.x = point.x;
+    probe.y = point.y;
+    probe.contact = contactAtPoint(event);
+    setHint(probe.contact
+      ? `Punta ${dragged.name === "red" ? "roja" : "negra"} apoyada en ${contactDescription(probe.contact)}.`
+      : "Punta libre: acercala a un borne o cable para medir.");
+    render();
+    return;
+  }
   if (dragged.kind === "draft-point") {
     if (!dragged.moved && selectedTerminal) {
       draftWirePoints.push({ x: Math.round(dragged.point.x), y: Math.round(dragged.point.y) });
@@ -1204,6 +1441,36 @@ elements.removeWire.addEventListener("click", () => {
 
 elements.removeDevice.addEventListener("click", removeSelectedDevice);
 elements.cancelWire.addEventListener("click", cancelDraftWire);
+
+function selectCurrentWire(wireId) {
+  const wire = state.wires.find(({ id }) => id === wireId);
+  if (!wire) return;
+  meterWireId = wireId;
+  probes.red.contact = { kind: "terminal", ref: wire.from };
+  probes.black.contact = { kind: "terminal", ref: wire.to };
+}
+
+elements.meterMode.addEventListener("change", () => {
+  meterMode = elements.meterMode.value;
+  meterWireId = null;
+  if (meterMode === "current" && selectedWireId) selectCurrentWire(selectedWireId);
+  renderMultimeter();
+});
+elements.toggleMeter.addEventListener("click", () => {
+  meterVisible = !meterVisible;
+  renderMultimeter();
+});
+elements.powerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const power = Number(elements.powerInput.value);
+  try {
+    state = setDevicePower(state, selectedDeviceId, power);
+    elements.powerMessage.textContent = "Potencia actualizada.";
+    render();
+  } catch (error) {
+    elements.powerMessage.textContent = error.message;
+  }
+});
 
 elements.curveWire.addEventListener("click", () => {
   if (!selectedWireId) return;
