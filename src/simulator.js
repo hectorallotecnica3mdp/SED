@@ -145,7 +145,7 @@ function createDemoWires() {
       { x: 230, y: 350 },
       { x: 306, y: 350 },
       { x: 306, y: 104 },
-      { x: 346, y: 104 },
+      { x: 405, y: 99 },
     ],
   );
   add(
@@ -164,7 +164,7 @@ function createDemoWires() {
       { x: 262, y: 360 },
       { x: 312, y: 360 },
       { x: 312, y: 104 },
-      { x: 401, y: 104 },
+      { x: 345, y: 99 },
     ],
   );
 
@@ -199,7 +199,7 @@ function createDemoWires() {
       circuit.id,
       "phase",
       [
-        { x: 346, y: feedY },
+        { x: 405, y: feedY },
         { x: approachX, y: feedY },
         { x: approachX, y: 104 },
         { x: phaseInputX, y: 104 },
@@ -211,7 +211,7 @@ function createDemoWires() {
       circuit.id,
       "neutral",
       [
-        { x: 401, y: feedY + 10 },
+        { x: 345, y: feedY + 10 },
         { x: approachX, y: feedY + 10 },
         { x: approachX, y: 112 },
         { x: neutralInputX, y: 104 },

@@ -13,7 +13,7 @@ import {
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=6";
+} from "./simulator.js?v=7";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1100 };
@@ -41,10 +41,10 @@ const geometry = {
     width: 112,
     height: 260,
     terminals: {
-      phaseIn: { x: 28, y: 24 },
-      neutralIn: { x: 83, y: 24 },
-      phaseOut: { x: 28, y: 237 },
-      neutralOut: { x: 83, y: 237 },
+      phaseIn: { x: 87, y: 19 },
+      neutralIn: { x: 27, y: 19 },
+      phaseOut: { x: 87, y: 240 },
+      neutralOut: { x: 27, y: 240 },
     },
   },
   simple: {
@@ -271,43 +271,56 @@ function drawPanel(parent) {
 function drawBreaker(group, device) {
   const { width, height } = geometry.breaker;
   addText(group, width / 2, -9, device.name, "device-label");
-  drawProtectionPhoto(
-    group,
-    "./assets/breaker-2p.png",
-    width,
-    height,
-    device.closed,
-    "Fotografía de una termomagnética bipolar",
-  );
+  drawProtection(group, width, height, device.closed, false);
 }
 
 function drawDifferential(group, device) {
   const { width, height } = geometry.differential;
   addText(group, width / 2, -9, device.name, "device-label");
-  drawProtectionPhoto(
-    group,
-    "./assets/differential.png",
-    width,
-    height,
-    device.closed,
-    "Fotografía de un interruptor diferencial bipolar",
-  );
+  drawProtection(group, width, height, device.closed, true);
 }
 
-function drawProtectionPhoto(group, source, width, height, closed, label) {
-  group.append(
-    svgElement("image", {
-      href: source,
-      x: 0,
-      y: 0,
-      width,
-      height,
-      class: "protection-photo",
-      preserveAspectRatio: "none",
-      role: "img",
-      "aria-label": label,
-    }),
-  );
+function drawProtection(group, width, height, closed, isDifferential) {
+  const protection = svgElement("g", {
+    class: "protection-illustration",
+    role: "img",
+    "aria-label": `${isDifferential ? "Diferencial" : "Termomagnética"} bipolar, posición ${closed ? "cerrada" : "abierta"}`,
+  });
+  addRect(protection, 0, 0, width, height, "breaker-case", 3);
+  addRect(protection, 3, 5, width - 6, 43, "breaker-window", 2);
+  addRect(protection, 3, height - 48, width - 6, 43, "breaker-window", 2);
+  const xs = isDifferential ? [27, 87] : [26, 78];
+  const ys = isDifferential ? [19, 240] : [23, 231];
+  for (const x of xs) {
+    for (const y of ys) {
+      addCircle(protection, x, y, 11, "protection-screw");
+      addLine(protection, x - 6, y, x + 6, y, "protection-screw-slot");
+      addLine(protection, x, y - 6, x, y + 6, "protection-screw-slot");
+    }
+  }
+  addText(protection, xs[0], 45, isDifferential ? "N" : "1", "breaker-marking");
+  addText(protection, xs[1], 45, isDifferential ? "1" : "3", "breaker-marking");
+  addText(protection, xs[0], height - 35, isDifferential ? "N" : "2", "breaker-marking");
+  addText(protection, xs[1], height - 35, isDifferential ? "2" : "4", "breaker-marking");
+  addLine(protection, 3, 60, width - 3, 60, "breaker-seam");
+  addText(protection, width / 2, 78, isDifferential ? "DIFERENCIAL" : "TERMOMAGNÉTICA", "breaker-marking");
+  if (isDifferential) {
+    addRect(protection, 11, 92, 33, 17, "breaker-link", 2);
+    addText(protection, 27, 104, "TEST", "protection-test-label");
+  } else {
+    addLine(protection, width / 2, 60, width / 2, height - 48, "breaker-seam");
+  }
+  const indicatorXs = isDifferential ? [width - 30] : [17, width - 36];
+  for (const x of indicatorXs) {
+    addRect(protection, x, 94, 19, 13, `protection-indicator${closed ? " is-closed" : ""}`, 1);
+  }
+  addRect(protection, 10, 138, width - 20, 52, "breaker-toggle-well", 3);
+  if (!isDifferential) addLine(protection, width / 2, 138, width / 2, 190, "breaker-seam");
+  const handleY = closed ? 142 : 163;
+  addRect(protection, 8, handleY, width - 16, 23, "breaker-handle", 3);
+  addLine(protection, 15, handleY + 5, width - 15, handleY + 5, "handle-highlight");
+  addText(protection, width / 2, handleY + 17, closed ? "I" : "O", "protection-test-label");
+  group.append(protection);
   addRect(
     group,
     width / 2 - 30,

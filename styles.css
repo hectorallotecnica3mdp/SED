@@ -906,29 +906,47 @@ h2 {
   stroke-width: 1;
 }
 
-.protection-photo {
-  filter: drop-shadow(1px 3px 4px rgba(8, 10, 9, .52));
-  cursor: grab;
-  pointer-events: all;
+.protection-screw {
+  fill: #727a73;
+  stroke: #414841;
+  stroke-width: 2;
 }
 
-.device-group:active .protection-photo {
-  cursor: grabbing;
+.protection-screw-slot {
+  stroke: #202722;
+  stroke-width: 3;
+}
+
+.protection-indicator {
+  fill: #22b856;
+  stroke: #202722;
+  stroke-width: 2;
+}
+
+.protection-indicator.is-closed {
+  fill: #df3838;
+}
+
+.protection-test-label {
+  fill: #fff;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
 }
 
 .protection-state-bg {
-  fill: #70473e;
-  stroke: #9b675b;
+  fill: #355340;
+  stroke: #668f6d;
   stroke-width: 1;
 }
 
 .protection-state-bg.is-closed {
-  fill: #355340;
-  stroke: #668f6d;
+  fill: #70473e;
+  stroke: #9b675b;
 }
 
 .protection-state {
-  fill: #ffd5c8;
+  fill: #d3f0d7;
   font-family: "Segoe UI", sans-serif;
   font-size: 8px;
   font-weight: 700;
@@ -936,7 +954,7 @@ h2 {
 }
 
 .protection-state.is-closed {
-  fill: #d3f0d7;
+  fill: #ffd5c8;
 }
 
 .device-detail {

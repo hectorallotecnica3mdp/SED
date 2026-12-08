@@ -12,13 +12,13 @@ npm test
 
 ## Publicación de prueba
 
-La demo está publicada en [GitHub Pages](https://hectorallotecnica3mdp.github.io/SED/). GitHub Pages sirve los archivos estáticos desde la raíz de la rama de prueba configurada; cada actualización de esa rama inicia un nuevo despliegue y no hace falta compilar la aplicación.
+La demo está publicada en [GitHub Pages](https://tecnica3mardel.github.io/SED/). GitHub Pages sirve los archivos estáticos desde la raíz de la rama de prueba configurada; cada actualización de esa rama inicia un nuevo despliegue y no hace falta compilar la aplicación.
 
 ## Alcance y límites
 
-La aplicación representa un modelo conceptual de continuidad eléctrica: cada circuito controla su propia lámpara; en combinación y cruz, la ruta entre terminales cambia según la posición de las llaves. El tablero reúne fotografías de referencia de un diferencial bipolar y termomagnéticas bipolares sobre un riel DIN; muestran alimentación por los bornes superiores y salida por los inferiores, y cada protección derivada actúa solo sobre su circuito. La lámpara tiene un borne lateral en la rosca y otro en el contacto inferior del culote. Los componentes pueden moverse y las conexiones se editan por terminales y puntos de curva.
+La aplicación representa un modelo conceptual de continuidad eléctrica: cada circuito controla su propia lámpara; en combinación y cruz, la ruta entre terminales cambia según la posición de las llaves. El tablero reúne ilustraciones de un diferencial bipolar y termomagnéticas bipolares sobre un riel DIN; muestran las posiciones abierta y cerrada, con la palanca y el indicador cambiando al accionarlas. Cada protección derivada actúa solo sobre su circuito. La lámpara tiene un borne lateral en la rosca y otro en el contacto inferior del culote. Los componentes pueden moverse y las conexiones se editan por terminales y puntos de curva.
 
-El esquema no está a escala ni modela magnitudes eléctricas, fallas reales, conductores, calibres ni el comportamiento completo de una instalación. Las llaves se representan como gráficos SVG estilizados; las fotos de las protecciones son referencias visuales y no modelos eléctricos interactivos del producto. Los colores de los trazos solo ayudan a distinguir conexiones de la maqueta; no declaran identificación normativa.
+El esquema no está a escala ni modela magnitudes eléctricas, fallas reales, conductores, calibres ni el comportamiento completo de una instalación. Las llaves se representan como gráficos SVG estilizados; las protecciones cambian su imagen de estado, pero su respuesta eléctrica es didáctica y simplificada. Los colores de los trazos solo ayudan a distinguir conexiones de la maqueta; no declaran identificación normativa.
 
 Es material educativo y no reemplaza asesoramiento profesional, documentación técnica ni certificación de instalaciones. No se presentan valores ni requisitos como conformes a una normativa.
 
