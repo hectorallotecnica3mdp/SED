@@ -13,7 +13,7 @@ import {
   resetProtections,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=9";
+} from "./simulator.js?v=10";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1440 };
@@ -279,10 +279,10 @@ function drawPanel(parent) {
   const supply = svgElement("g", { class: "supply-assembly" });
   addRect(supply, 164, 24, 212, 284, "panel-cabinet", 9);
   addText(supply, 180, 39, "CAJA DEL MEDIDOR", "panel-heading", "start");
-  addRect(supply, 470, 24, 180, 310, "panel-cabinet", 9);
-  addRect(supply, 483, 48, 154, 272, "panel-backplate", 4);
+  addRect(supply, 470, 24, 320, 310, "panel-cabinet", 9);
+  addRect(supply, 483, 48, 294, 272, "panel-backplate", 4);
   addText(supply, 482, 39, "TABLERO PRINCIPAL", "panel-heading", "start");
-  addRect(supply, 490, 190, 140, 24, "din-rail", 3);
+  addRect(supply, 490, 190, 280, 24, "din-rail", 3);
   parent.append(supply);
   const group = svgElement("g", {
     class: "panel-assembly",

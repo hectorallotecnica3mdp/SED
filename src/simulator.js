@@ -14,28 +14,28 @@ const demoCircuits = [
     id: "dormitorio",
     name: "Dormitorio",
     topology: "simple",
-    breakerId: "breaker-dormitorio",
+    breakerId: "breaker-iluminacion",
     lampId: "lamp-dormitorio",
   },
   {
     id: "estar",
     name: "Estar / comedor",
     topology: "combinacion",
-    breakerId: "breaker-estar",
+    breakerId: "breaker-iluminacion",
     lampId: "lamp-estar",
   },
   {
     id: "pasillo",
     name: "Pasillo",
     topology: "cruz",
-    breakerId: "breaker-pasillo",
+    breakerId: "breaker-iluminacion",
     lampId: "lamp-pasillo",
   },
   {
     id: "dormitorio2",
     name: "Dormitorio 2",
     topology: "simple",
-    breakerId: "breaker-dormitorio2",
+    breakerId: "breaker-iluminacion",
     lampId: "lamp-dormitorio2",
   },
 ];
@@ -55,15 +55,14 @@ function makeWire(id, from, to, circuitId = "general", kind = "phase", via = [])
 function createDemoDevices() {
   const devices = [
     makeDevice("source", "source", "Alimentación", 60, 80),
-    makeDevice("main", "breaker", "Interruptor general", 192, 80, {
+    makeDevice("main", "breaker", "General seccional", 192, 80, {
       closed: true,
     }),
     makeDevice("differential", "differential", "Diferencial general", 318, 80, {
       closed: true,
     }),
-    makeDevice("breaker-dormitorio", "breaker", "Protección dormitorio", 460, 80, {
+    makeDevice("breaker-iluminacion", "breaker", "Iluminación", 460, 80, {
       closed: true,
-      circuitId: "dormitorio",
     }),
     makeDevice("switch-dormitorio", "simple", "Llave simple", 650, 442, {
       closed: false,
@@ -71,10 +70,6 @@ function createDemoDevices() {
     }),
     makeDevice("lamp-dormitorio", "lamp", "Luz dormitorio", 1075, 410, {
       circuitId: "dormitorio",
-    }),
-    makeDevice("breaker-estar", "breaker", "Protección estar", 580, 80, {
-      closed: true,
-      circuitId: "estar",
     }),
     makeDevice("switch-estar-a", "combination", "Combinación A", 620, 602, {
       position: false,
@@ -87,10 +82,6 @@ function createDemoDevices() {
     }),
     makeDevice("lamp-estar", "lamp", "Luz estar", 1082, 570, {
       circuitId: "estar",
-    }),
-    makeDevice("breaker-pasillo", "breaker", "Protección pasillo", 700, 80, {
-      closed: true,
-      circuitId: "pasillo",
     }),
     makeDevice("switch-pasillo-a", "combination", "Combinación A", 570, 762, {
       position: false,
@@ -108,10 +99,6 @@ function createDemoDevices() {
     makeDevice("lamp-pasillo", "lamp", "Luz pasillo", 1280, 730, {
       circuitId: "pasillo",
     }),
-    makeDevice("breaker-dormitorio2", "breaker", "Protección dormitorio 2", 820, 80, {
-      closed: true,
-      circuitId: "dormitorio2",
-    }),
     makeDevice("switch-dormitorio2", "simple", "Llave simple", 650, 922, {
       closed: false,
       circuitId: "dormitorio2",
@@ -124,7 +111,6 @@ function createDemoDevices() {
       ? { ...device, x: 30, y: 100 }
       : { ...device, y: device.y + 340 },
   );
-  devices.find(({ id }) => id === "main").name = "Interruptor seccional";
   return [
     ...devices,
     makeDevice("meter", "meter", "Medidor monofásico", 180, 50),
@@ -143,13 +129,6 @@ function createDemoWires() {
   };
 
   add(
-    "source:phase",
-    "main:phaseIn",
-    "general",
-    "phase",
-    [{ x: 175, y: 104 }, { x: 218, y: 104 }],
-  );
-  add(
     "main:phaseOut",
     "differential:phaseIn",
     "general",
@@ -160,13 +139,6 @@ function createDemoWires() {
       { x: 306, y: 60 },
       { x: 405, y: 60 },
     ],
-  );
-  add(
-    "source:neutral",
-    "main:neutralIn",
-    "general",
-    "neutral",
-    [{ x: 180, y: 130 }, { x: 270, y: 130 }],
   );
   add(
     "main:neutralOut",
@@ -180,13 +152,31 @@ function createDemoWires() {
       { x: 345, y: 68 },
     ],
   );
+  add(
+    "differential:phaseOut",
+    "breaker-iluminacion:phaseIn",
+    "general",
+    "phase",
+    [
+      { x: 405, y: 346 },
+      { x: 442, y: 346 },
+      { x: 442, y: 55 },
+      { x: 486, y: 55 },
+    ],
+  );
+  add(
+    "differential:neutralOut",
+    "breaker-iluminacion:neutralIn",
+    "general",
+    "neutral",
+    [
+      { x: 345, y: 352 },
+      { x: 448, y: 352 },
+      { x: 448, y: 50 },
+      { x: 538, y: 50 },
+    ],
+  );
 
-  const breakerX = {
-    dormitorio: 460,
-    estar: 580,
-    pasillo: 700,
-    dormitorio2: 820,
-  };
   const lampLayout = {
     dormitorio: { x: 1075, y: 410 },
     estar: { x: 1082, y: 570 },
@@ -201,34 +191,8 @@ function createDemoWires() {
   };
 
   for (const [index, circuit] of demoCircuits.entries()) {
-    const x = breakerX[circuit.id];
-    const phaseInputX = x + 26;
-    const neutralInputX = x + 78;
-    const feedY = 344 + index * 4;
-    add(
-      "differential:phaseOut",
-      `${circuit.breakerId}:phaseIn`,
-      circuit.id,
-      "phase",
-      [
-        { x: 405, y: feedY },
-        { x: 306, y: feedY },
-        { x: 306, y: 48 - index * 4 },
-        { x: phaseInputX, y: 48 - index * 4 },
-      ],
-    );
-    add(
-      "differential:neutralOut",
-      `${circuit.breakerId}:neutralIn`,
-      circuit.id,
-      "neutral",
-      [
-        { x: 345, y: feedY + 3 },
-        { x: 312, y: feedY + 3 },
-        { x: 312, y: 46 - index * 4 },
-        { x: neutralInputX, y: 46 - index * 4 },
-      ],
-    );
+    const phaseInputX = 486;
+    const neutralInputX = 538;
     const switchFeed = switchFeeds[circuit.id];
     const switchRouteY = 364 + index * 12;
     add(
@@ -345,23 +309,9 @@ function createDemoWires() {
 }
 
 export function createInitialState() {
-  const wires = createDemoWires().map((wire) => {
-    if (wire.from === "source:phase") {
-      return {
-        ...wire,
-        from: "principal:phaseOut",
-        via: [{ x: 536, y: 337 }, { x: 175, y: 337 }, { x: 175, y: 405 }, { x: 218, y: 405 }],
-      };
-    }
-    if (wire.from === "source:neutral") {
-      return {
-        ...wire,
-        from: "principal:neutralOut",
-        via: [{ x: 588, y: 345 }, { x: 270, y: 345 }, { x: 270, y: 405 }],
-      };
-    }
-    return { ...wire, via: wire.via.map(({ x, y }) => ({ x, y: y + 340 })) };
-  });
+  const wires = createDemoWires().map((wire) => ({
+    ...wire, via: wire.via.map(({ x, y }) => ({ x, y: y + 340 })),
+  }));
   let nextWireId = wires.length + 1;
   const addSupplyWire = (from, to, kind, via) => {
     wires.push(makeWire(`wire-${nextWireId++}`, from, to, "general", kind, via));
@@ -374,6 +324,10 @@ export function createInitialState() {
     [{ x: 255, y: 307 }, { x: 435, y: 307 }, { x: 435, y: 45 }, { x: 536, y: 45 }]);
   addSupplyWire("meter:neutralOut", "principal:neutralIn", "neutral",
     [{ x: 313, y: 315 }, { x: 450, y: 315 }, { x: 450, y: 38 }, { x: 588, y: 38 }]);
+  addSupplyWire("principal:phaseOut", "main:phaseIn", "phase",
+    [{ x: 536, y: 337 }, { x: 175, y: 337 }, { x: 175, y: 405 }, { x: 218, y: 405 }]);
+  addSupplyWire("principal:neutralOut", "main:neutralIn", "neutral",
+    [{ x: 588, y: 345 }, { x: 270, y: 345 }, { x: 270, y: 405 }]);
   return {
     devices: createDemoDevices(),
     wires,
@@ -523,17 +477,17 @@ export function getCircuitView(state, circuitId) {
   } else if (!principal.closed) {
     explanation = "El interruptor principal está abierto.";
   } else if (!main) {
-    explanation = "Falta el interruptor general.";
+    explanation = "Falta el interruptor general del seccional.";
   } else if (!main.closed) {
-    explanation = "El interruptor general está abierto.";
+    explanation = "El interruptor general del seccional está abierto.";
   } else if (!differential) {
     explanation = "Falta el diferencial general.";
   } else if (!differential.closed) {
     explanation = "El diferencial general está abierto.";
   } else if (!breaker) {
-    explanation = `Falta la protección del circuito ${circuit.name}.`;
+    explanation = "Falta la protección de iluminación.";
   } else if (!breaker.closed) {
-    explanation = `La protección del circuito ${circuit.name} está abierta.`;
+    explanation = "La protección de iluminación está abierta.";
   } else if (!lamp) {
     explanation = `Falta la lámpara del circuito ${circuit.name}.`;
   } else if (lampOn) {
