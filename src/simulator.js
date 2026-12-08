@@ -155,10 +155,10 @@ function createDemoWires() {
     "general",
     "phase",
     [
-      { x: 230, y: 350 },
-      { x: 306, y: 350 },
-      { x: 306, y: 104 },
-      { x: 405, y: 99 },
+      { x: 218, y: 340 },
+      { x: 306, y: 340 },
+      { x: 306, y: 60 },
+      { x: 405, y: 60 },
     ],
   );
   add(
@@ -174,10 +174,10 @@ function createDemoWires() {
     "general",
     "neutral",
     [
-      { x: 262, y: 360 },
-      { x: 312, y: 360 },
-      { x: 312, y: 104 },
-      { x: 345, y: 99 },
+      { x: 270, y: 350 },
+      { x: 312, y: 350 },
+      { x: 312, y: 68 },
+      { x: 345, y: 68 },
     ],
   );
 
@@ -204,8 +204,7 @@ function createDemoWires() {
     const x = breakerX[circuit.id];
     const phaseInputX = x + 26;
     const neutralInputX = x + 78;
-    const approachX = x - 12;
-    const feedY = 386 + index * 12;
+    const feedY = 344 + index * 4;
     add(
       "differential:phaseOut",
       `${circuit.breakerId}:phaseIn`,
@@ -213,9 +212,9 @@ function createDemoWires() {
       "phase",
       [
         { x: 405, y: feedY },
-        { x: approachX, y: feedY },
-        { x: approachX, y: 104 },
-        { x: phaseInputX, y: 104 },
+        { x: 306, y: feedY },
+        { x: 306, y: 48 - index * 4 },
+        { x: phaseInputX, y: 48 - index * 4 },
       ],
     );
     add(
@@ -224,14 +223,14 @@ function createDemoWires() {
       circuit.id,
       "neutral",
       [
-        { x: 345, y: feedY + 10 },
-        { x: approachX, y: feedY + 10 },
-        { x: approachX, y: 112 },
-        { x: neutralInputX, y: 104 },
+        { x: 345, y: feedY + 3 },
+        { x: 312, y: feedY + 3 },
+        { x: 312, y: 46 - index * 4 },
+        { x: neutralInputX, y: 46 - index * 4 },
       ],
     );
     const switchFeed = switchFeeds[circuit.id];
-    const switchRouteY = 410 + index * 18;
+    const switchRouteY = 364 + index * 12;
     add(
       `${circuit.breakerId}:phaseOut`,
       switchFeed.terminal,
@@ -239,13 +238,13 @@ function createDemoWires() {
       "phase",
       [
         { x: phaseInputX, y: switchRouteY },
-        { x: switchFeed.x - 20, y: switchRouteY },
-        { x: switchFeed.x - 20, y: switchFeed.y },
+        { x: 540, y: switchRouteY },
+        { x: 540, y: switchFeed.y },
       ],
     );
     const lamp = lampLayout[circuit.id];
     const lampNeutralY = lamp.y + 122;
-    const neutralRouteY = 418 + index * 18;
+    const neutralRouteY = 370 + index * 12;
     add(
       `${circuit.breakerId}:neutralOut`,
       `${circuit.lampId}:neutral`,
@@ -351,14 +350,14 @@ export function createInitialState() {
       return {
         ...wire,
         from: "principal:phaseOut",
-        via: [{ x: 536, y: 337 }, { x: 175, y: 337 }, { x: 175, y: 443 }, { x: 218, y: 443 }],
+        via: [{ x: 536, y: 337 }, { x: 175, y: 337 }, { x: 175, y: 405 }, { x: 218, y: 405 }],
       };
     }
     if (wire.from === "source:neutral") {
       return {
         ...wire,
         from: "principal:neutralOut",
-        via: [{ x: 588, y: 345 }, { x: 270, y: 345 }, { x: 270, y: 443 }],
+        via: [{ x: 588, y: 345 }, { x: 270, y: 345 }, { x: 270, y: 405 }],
       };
     }
     return { ...wire, via: wire.via.map(({ x, y }) => ({ x, y: y + 340 })) };
@@ -372,9 +371,9 @@ export function createInitialState() {
   addSupplyWire("source:neutral", "meter:neutralIn", "neutral",
     [{ x: 145, y: 160 }, { x: 145, y: 255 }, { x: 285, y: 255 }]);
   addSupplyWire("meter:phaseOut", "principal:phaseIn", "phase",
-    [{ x: 255, y: 307 }, { x: 435, y: 307 }, { x: 435, y: 93 }]);
+    [{ x: 255, y: 307 }, { x: 435, y: 307 }, { x: 435, y: 45 }, { x: 536, y: 45 }]);
   addSupplyWire("meter:neutralOut", "principal:neutralIn", "neutral",
-    [{ x: 313, y: 315 }, { x: 450, y: 315 }, { x: 450, y: 99 }, { x: 588, y: 99 }]);
+    [{ x: 313, y: 315 }, { x: 450, y: 315 }, { x: 450, y: 38 }, { x: 588, y: 38 }]);
   return {
     devices: createDemoDevices(),
     wires,
@@ -574,7 +573,7 @@ export function moveDevice(state, deviceId, x, y) {
   };
 }
 
-export function connectTerminals(state, from, to) {
+export function connectTerminals(state, from, to, via = []) {
   validateTerminal(state, from);
   validateTerminal(state, to);
   if (from === to) {
@@ -595,6 +594,11 @@ export function connectTerminals(state, from, to) {
   if (duplicate) {
     throw new RangeError("Esos terminales ya están conectados.");
   }
+  if (!Array.isArray(via) || via.some((point) =>
+    !point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+  )) {
+    throw new RangeError("Los puntos del cable no son válidos.");
+  }
 
   const circuitId =
     getDevice(state, firstDeviceId).circuitId ||
@@ -612,6 +616,7 @@ export function connectTerminals(state, from, to) {
     to,
     circuitId,
     kind,
+    via.map(({ x, y }) => ({ x, y })),
   );
 
   return {

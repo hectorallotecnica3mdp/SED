@@ -627,6 +627,7 @@ h2 {
   background: #171a19;
   scrollbar-color: #3b4340 #1b1f1e;
   scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .canvas-viewport.is-drop-target .schematic {
@@ -638,8 +639,34 @@ h2 {
   display: block;
   width: 1400px;
   height: 1440px;
-  touch-action: none;
+  touch-action: pan-x pan-y;
   user-select: none;
+}
+
+.device-group,
+.terminal,
+.wire-bend-handle {
+  touch-action: none;
+}
+
+.schematic.is-connecting .device-group,
+.schematic.is-connecting .wire-bend-handle {
+  touch-action: auto;
+}
+
+.wire-draft {
+  fill: none;
+  stroke: #f3cf62;
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  pointer-events: none;
+}
+
+.wire-draft-point {
+  fill: #f3cf62;
+  stroke: #302819;
+  stroke-width: 2;
+  pointer-events: none;
 }
 
 .canvas-footer {

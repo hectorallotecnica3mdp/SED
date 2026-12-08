@@ -131,6 +131,73 @@ test("a cable cannot directly short two terminals on one component", () => {
   );
 });
 
+test("a new connection keeps the chosen route without changing electrical continuity", () => {
+  let state = toggleDevice(createInitialState(), "switch-dormitorio");
+  const wire = state.wires.find(({ from }) => from === "switch-dormitorio:out");
+  state = disconnectWire(state, wire.id);
+  const points = [{ x: 850, y: 810 }, { x: 880, y: 900 }];
+  const connected = connectTerminals(state, wire.from, wire.to, points);
+  points[0].x = 0;
+  assert.deepEqual(connected.wires.at(-1).via, [
+    { x: 850, y: 810 }, { x: 880, y: 900 },
+  ]);
+  assert.equal(connected.wires.at(-1).curved, true);
+  assert.equal(getCircuitView(connected, "dormitorio").lampOn, true);
+  assert.throws(
+    () => connectTerminals(state, wire.from, wire.to, [{ x: NaN, y: 0 }]),
+    /puntos del cable no son válidos/,
+  );
+});
+
+test("panel supply routes enter protection terminals vertically", () => {
+  const state = createInitialState();
+  for (const wire of state.wires.filter(({ to }) =>
+    to.endsWith(":phaseIn") || to.endsWith(":neutralIn")
+  )) {
+    const device = state.devices.find(({ id }) => wire.to.startsWith(`${id}:`));
+    if (device.type !== "breaker" && device.type !== "differential") continue;
+    const name = wire.to.split(":")[1];
+    const offset = device.type === "differential"
+      ? (name === "phaseIn" ? 87 : 27)
+      : (name === "phaseIn" ? 26 : 78);
+    const last = wire.via.at(-1);
+    assert.equal(last.x, device.x + offset, wire.id);
+    assert.ok(last.y < device.y, wire.id);
+  }
+});
+
+test("panel supply routes avoid the bodies of other protections", () => {
+  const state = createInitialState();
+  const protections = state.devices.filter(({ type }) =>
+    type === "breaker" || type === "differential"
+  );
+  const supply = state.wires.filter(({ to }) =>
+    protections.some(({ id }) => to === `${id}:phaseIn` || to === `${id}:neutralIn`)
+  );
+  for (const wire of supply) {
+    for (const device of protections) {
+      if (wire.from.startsWith(`${device.id}:`) || wire.to.startsWith(`${device.id}:`)) continue;
+      const width = device.type === "breaker" ? 104 : 112;
+      const height = device.type === "breaker" ? 254 : 260;
+      for (let i = 1; i < wire.via.length; i++) {
+        const a = wire.via[i - 1];
+        const b = wire.via[i];
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4);
+        for (let step = 0; step <= steps; step++) {
+          const ratio = steps === 0 ? 0 : step / steps;
+          const x = a.x + (b.x - a.x) * ratio;
+          const y = a.y + (b.y - a.y) * ratio;
+          assert.ok(
+            x <= device.x || x >= device.x + width ||
+            y <= device.y || y >= device.y + height,
+            `${wire.id} crosses ${device.id}`,
+          );
+        }
+      }
+    }
+  }
+});
+
 test("removing a component also removes its connections and preserves the simulation", () => {
   const initial = createInitialState();
   const removedSwitch = removeDevice(initial, "switch-dormitorio");

@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=10" />
-    <script type="module" src="./src/main.js?v=10"></script>
+    <link rel="stylesheet" href="./styles.css?v=11" />
+    <script type="module" src="./src/main.js?v=11"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -100,7 +100,7 @@
 
             <div class="wire-help">
               <span class="wire-help-icon" aria-hidden="true">↗</span>
-              <p><b>Editar esquema</b><span>Conectá dos bornes; seleccioná un cable para curvarlo o quitarlo, o un componente para eliminarlo.</span></p>
+              <p><b>Editar esquema</b><span>Elegí un borne, marcá puntos para el recorrido y elegí el borne de destino. Para desplazarte en el teléfono, deslizá sobre un espacio libre.</span></p>
             </div>
             <button id="reset-button" class="reset-button" type="button">
               <span aria-hidden="true">↻</span> Rearmar protecciones
@@ -124,6 +124,9 @@
                 </div>
                 <button id="curve-wire" class="toolbar-button" type="button" disabled>
                   Curvar cable
+                </button>
+                <button id="cancel-wire" class="toolbar-button" type="button" disabled>
+                  Cancelar trazado
                 </button>
                 <button id="remove-wire" class="toolbar-button" type="button" disabled>
                   Quitar cable
