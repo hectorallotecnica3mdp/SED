@@ -1,9 +1,10 @@
 import {
   getTerminalNames,
+  getPlugConnections,
   internalConnections,
   loadDefaults,
   validateTerminal,
-} from "./simulator.js?v=12";
+} from "./simulator.js?v=13";
 
 export const SUPPLY_VOLTAGE = 220;
 
@@ -29,6 +30,7 @@ function network(state, excludedWireId = null) {
   for (const wire of state.wires) {
     if (wire.id !== excludedWireId) join(wire.from, wire.to);
   }
+  for (const [from, to] of getPlugConnections(state)) join(from, to);
   for (const device of state.devices) {
     for (const [a, b] of internalConnections(device)) {
       join(`${device.id}:${a}`, `${device.id}:${b}`);

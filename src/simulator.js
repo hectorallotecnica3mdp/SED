@@ -7,12 +7,14 @@ const terminalNames = {
   combination: ["common", "travelerA", "travelerB"],
   cross: ["leftA", "leftB", "rightA", "rightB"],
   lamp: ["phase", "neutral"],
-  stove: ["phase", "neutral"],
-  airConditioner: ["phase", "neutral"],
-  heater: ["phase", "neutral"],
+  stove: ["phase", "neutral", "earth"],
+  airConditioner: ["phase", "neutral", "earth"],
+  heater: ["phase", "neutral", "earth"],
   socket: ["phase", "neutral", "earth"],
   earth: ["earth"],
 };
+
+export const plugTypes = ["stove", "airConditioner", "heater"];
 
 export const loadDefaults = {
   lamp: { name: "Lámpara", powerW: 9 },
@@ -418,6 +420,16 @@ export function internalConnections(device) {
   return [];
 }
 
+export function getPlugConnections(state) {
+  return state.devices.flatMap((device) =>
+    device.plug?.socketId
+      ? ["phase", "neutral", "earth"].map((terminal) => [
+          `${device.id}:${terminal}`, `${device.plug.socketId}:${terminal}`,
+        ])
+      : [],
+  );
+}
+
 function buildGraph(state) {
   const graph = new Map();
   const addEdge = (first, second) => {
@@ -430,6 +442,7 @@ function buildGraph(state) {
   for (const wire of state.wires) {
     addEdge(wire.from, wire.to);
   }
+  for (const [from, to] of getPlugConnections(state)) addEdge(from, to);
   for (const device of state.devices) {
     for (const [first, second] of internalConnections(device)) {
       addEdge(`${device.id}:${first}`, `${device.id}:${second}`);
@@ -469,6 +482,7 @@ function shortCircuitPath(state) {
     graph.get(b).push({ node: a, breakerId });
   };
   for (const wire of state.wires) addEdge(wire.from, wire.to);
+  for (const [from, to] of getPlugConnections(state)) addEdge(from, to);
   for (const device of state.devices) {
     for (const [a, b] of internalConnections(device)) {
       addEdge(`${device.id}:${a}`, `${device.id}:${b}`, device.type === "breaker" ? device.id : null);
@@ -628,9 +642,48 @@ export function moveDevice(state, deviceId, x, y) {
   const device = getDevice(state, deviceId);
   return {
     ...state,
-    devices: state.devices.map((item) =>
-      item.id === deviceId ? { ...device, x, y } : item,
-    ),
+    devices: state.devices.map((item) => {
+      if (item.id === deviceId) {
+        const plug = device.plug && !device.plug.socketId
+          ? { ...device.plug, x: device.plug.x + x - device.x, y: device.plug.y + y - device.y }
+          : device.plug;
+        return plug ? { ...device, x, y, plug } : { ...device, x, y };
+      }
+      if (item.plug?.socketId === deviceId) {
+        return { ...item, plug: { ...item.plug, x: item.plug.x + x - device.x, y: item.plug.y + y - device.y } };
+      }
+      return item;
+    }),
+  };
+}
+
+export function movePlug(state, deviceId, x, y) {
+  const device = getDevice(state, deviceId);
+  if (!device.plug || !Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new RangeError("Ficha o posición inválida.");
+  }
+  return {
+    ...state,
+    devices: state.devices.map((item) => item.id === deviceId
+      ? { ...item, plug: { x, y, socketId: null } }
+      : item),
+  };
+}
+
+export function connectPlug(state, deviceId, socketId) {
+  const device = getDevice(state, deviceId);
+  const socket = getDevice(state, socketId);
+  if (!device.plug || socket.type !== "socket") {
+    throw new RangeError("Elegí una ficha y un tomacorriente.");
+  }
+  if (state.devices.some((item) => item.id !== deviceId && item.plug?.socketId === socketId)) {
+    throw new RangeError("Este tomacorriente ya está ocupado.");
+  }
+  return {
+    ...state,
+    devices: state.devices.map((item) => item.id === deviceId
+      ? { ...item, plug: { ...item.plug, socketId } }
+      : item),
   };
 }
 
@@ -704,7 +757,10 @@ export function removeDevice(state, deviceId) {
   const terminalPrefix = `${deviceId}:`;
   return {
     ...state,
-    devices: state.devices.filter(({ id }) => id !== deviceId),
+    devices: state.devices.filter(({ id }) => id !== deviceId).map((item) =>
+      item.plug?.socketId === deviceId
+        ? { ...item, plug: { ...item.plug, socketId: null } }
+        : item),
     wires: state.wires.filter(
       ({ from, to }) =>
         !from.startsWith(terminalPrefix) && !to.startsWith(terminalPrefix),
@@ -765,7 +821,8 @@ export function addDevice(state, type, x, y) {
           ? { position: false }
           : {};
   const deviceName = loadDefaults[type]?.name || { socket: "Tomacorriente", earth: "Tierra de protección" }[type] || type;
-  const device = makeDevice(id, type, deviceName, x, y, extra);
+  const plug = plugTypes.includes(type) ? { plug: { x: x + 60, y: y + 200, socketId: null } } : {};
+  const device = makeDevice(id, type, deviceName, x, y, { ...extra, ...plug });
   return {
     ...state,
     devices: [...state.devices, device],

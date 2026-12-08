@@ -8,8 +8,8 @@
       content="Simulador educativo de circuitos eléctricos domiciliarios sobre una grilla interactiva."
     />
     <title>Casa en práctica | Banco de circuitos</title>
-    <link rel="stylesheet" href="./styles.css?v=14" />
-    <script type="module" src="./src/main.js?v=15"></script>
+    <link rel="stylesheet" href="./styles.css?v=16" />
+    <script type="module" src="./src/main.js?v=17"></script>
   </head>
   <body>
     <div class="app-shell">
@@ -111,6 +111,7 @@
                 <span><b>Tierra de protección</b><small>Referencia didáctica PE</small></span><span class="add-mark" aria-hidden="true">+</span>
               </button>
               <p class="earth-notice">PE: continuidad solamente; tensión y fallas a tierra no simuladas.</p>
+              <p class="earth-notice">Arrastrá la ficha del artefacto hasta el toma para enchufarla; arrastrala afuera para desenchufar.</p>
             </section>
 
             <section class="instrument-panel" aria-labelledby="multimeter-title">
@@ -238,12 +239,14 @@
                 <g id="lamp-layer" aria-label="Lámparas"></g>
                 <g id="lamp-connection-layer" aria-label="Conexiones en bornes de lámpara"></g>
                 <g id="terminal-layer" aria-label="Bornes interactivos"></g>
+                <g id="plug-layer" aria-label="Fichas de artefactos"></g>
                 <g id="multimeter-layer" aria-label="Multímetro didáctico"></g>
               </svg>
             </div>
             <div id="floating-meter" class="floating-meter" aria-hidden="true">
               <span>LECTURA MULTÍMETRO</span>
               <output id="floating-reading">—</output>
+              <p id="floating-help">Arrastrá las puntas roja y negra hasta bornes o cables.</p>
             </div>
             </div>
             <div class="canvas-footer">

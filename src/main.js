@@ -1,6 +1,7 @@
 import {
   addDevice,
   connectTerminals,
+  connectPlug,
   createInitialState,
   disconnectWire,
   getCircuitView,
@@ -12,14 +13,16 @@ import {
   loadDefaults,
   moveWireBend,
   moveDevice,
+  movePlug,
+  plugTypes,
   removeDevice,
   resetProtections,
   resolveShortCircuit,
   setDevicePower,
   toggleDevice,
   toggleWireCurve,
-} from "./simulator.js?v=12";
-import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=2";
+} from "./simulator.js?v=13";
+import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=3";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1440 };
@@ -119,6 +122,7 @@ for (const type of ["stove", "airConditioner", "heater"]) {
     height: 100,
     terminals: {
       phase: { x: 25, y: 100 },
+      earth: { x: 60, y: 100 },
       neutral: { x: 95, y: 100 },
     },
   };
@@ -189,6 +193,7 @@ const elements = {
   lampLayer: document.querySelector("#lamp-layer"),
   lampConnectionLayer: document.querySelector("#lamp-connection-layer"),
   terminalLayer: document.querySelector("#terminal-layer"),
+  plugLayer: document.querySelector("#plug-layer"),
   multimeterLayer: document.querySelector("#multimeter-layer"),
   zoomLabel: document.querySelector("#zoom-label"),
   zoomIn: document.querySelector("#zoom-in"),
@@ -214,6 +219,7 @@ const elements = {
   dismissFault: document.querySelector("#dismiss-fault"),
   floatingMeter: document.querySelector("#floating-meter"),
   floatingReading: document.querySelector("#floating-reading"),
+  floatingHelp: document.querySelector("#floating-help"),
 };
 
 function svgElement(name, attributes = {}, textContent = "") {
@@ -852,6 +858,64 @@ function renderTerminalLayer() {
   }
 }
 
+function plugPosition(device) {
+  const socket = state.devices.find(({ id }) => id === device.plug.socketId);
+  return socket ? { x: socket.x + 55, y: socket.y + 35 } : device.plug;
+}
+
+function renderPlugs() {
+  elements.plugLayer.replaceChildren();
+  for (const device of state.devices.filter(({ plug }) => plug)) {
+    const point = plugPosition(device);
+    const start = { x: device.x + geometry[device.type].width, y: device.y + 50 };
+    elements.plugLayer.append(svgElement("path", {
+      d: `M${start.x},${start.y} C${start.x + 40},${start.y} ${point.x - 40},${point.y} ${point.x},${point.y}`,
+      class: "plug-cord",
+    }));
+    const group = svgElement("g", {
+      transform: `translate(${point.x} ${point.y}) scale(${1 / zoomScale})`,
+      class: "plug",
+      "data-plug": device.id,
+      role: "button",
+      "aria-label": `Ficha de ${device.name}. ${device.plug.socketId ? "Enchufada; arrastrá para desenchufar." : "Arrastrá hasta un tomacorriente."}`,
+    });
+    group.append(svgElement("title", {}, `Ficha de ${device.name}`));
+    group.append(svgElement("rect", { x: -14, y: -14, width: 28, height: 28, class: "plug-hit-area" }));
+    group.append(svgElement("rect", { x: -10, y: -9, width: 20, height: 20, rx: 5, class: "plug-body" }));
+    for (const [x1, y1, x2, y2] of [[-5, -9, -8, -15], [5, -9, 8, -15], [0, -9, 0, -17]]) {
+      group.append(svgElement("line", { x1, y1, x2, y2, class: "plug-pin" }));
+    }
+    if (device.plug.socketId) {
+      group.append(svgElement("circle", { cx: 7, cy: 7, r: 3, class: "plug-connected" }));
+    }
+    elements.plugLayer.append(group);
+  }
+}
+
+function socketAtPoint(point) {
+  const matrix = elements.svg.getScreenCTM();
+  const screen = (x, y) => ({
+    x: matrix.a * x + matrix.c * y + matrix.e,
+    y: matrix.b * x + matrix.d * y + matrix.f,
+  });
+  const target = screen(point.x, point.y);
+  let closest = null;
+  let bestDistance = Infinity;
+  for (const device of state.devices.filter(({ type }) => type === "socket")) {
+    const topLeft = screen(device.x, device.y);
+    const bottomRight = screen(device.x + geometry.socket.width, device.y + geometry.socket.height);
+    if (target.x < topLeft.x - 10 || target.x > bottomRight.x + 10 ||
+        target.y < topLeft.y - 10 || target.y > bottomRight.y + 10) continue;
+    const center = screen(device.x + 55, device.y + 50);
+    const distance = Math.hypot(target.x - center.x, target.y - center.y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      closest = device;
+    }
+  }
+  return closest;
+}
+
 function contactReference(probe) {
   if (!probe.contact) return null;
   if (probe.contact.kind === "terminal") {
@@ -939,12 +1003,18 @@ function meterResult() {
   if (meterMode === "current") {
     if (!meterWireId || !state.wires.some(({ id }) => id === meterWireId)) {
       meterWireId = null;
-      return { display: "—", help: "Seleccioná un cable para insertar el amperímetro virtualmente en serie." };
+      return { display: "— A", help: "Seleccioná un cable para insertar el amperímetro en serie. Usá el zoom si hace falta." };
     }
     const result = measureCurrent(state, meterWireId);
+    const wire = state.wires.find(({ id }) => id === meterWireId);
+    const endpoint = (ref) => {
+      const { deviceId, terminalName } = terminalFromReference(ref);
+      const device = state.devices.find(({ id }) => id === deviceId);
+      return `${device.name} (${shortTerminalNames[terminalName]})`;
+    };
     return result.error
       ? { display: "NO DISPONIBLE", help: result.error }
-      : { display: `${result.value.toFixed(3)} A`, help: "Corriente en el cable seleccionado. Modelo resistivo ideal." };
+      : { display: `${result.value.toFixed(3)} A`, help: `En serie: ${endpoint(wire.from)} → ${endpoint(wire.to)}. Modelo ideal.` };
   }
   const red = contactReference(probes.red);
   const black = contactReference(probes.black);
@@ -964,6 +1034,7 @@ function renderMultimeter() {
   const result = meterResult();
   elements.meterReading.textContent = result.display;
   elements.floatingReading.textContent = result.display;
+  elements.floatingHelp.textContent = result.help;
   elements.floatingMeter.hidden = !meterVisible;
   elements.meterHelp.textContent = result.help;
   elements.toggleMeter.textContent = meterVisible ? "Ocultar multímetro" : "Mostrar multímetro";
@@ -1032,6 +1103,7 @@ function applyZoom(scale, keepCenter = false) {
   elements.zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
   elements.zoomOut.disabled = zoomScale <= 0.15;
   elements.zoomIn.disabled = zoomScale >= 1.75;
+  renderPlugs();
   renderMultimeter();
 
   if (keepCenter) {
@@ -1092,6 +1164,7 @@ function render() {
   renderLamps(lampStates);
   renderLampConnectionStubs(views, lampStates);
   renderTerminalLayer();
+  renderPlugs();
   renderMultimeter();
   renderPowerEditor();
   elements.editorHint.textContent = hintMessage;
@@ -1185,6 +1258,25 @@ function pointerDown(event) {
     }
     return;
   }
+  const plug = event.target.closest("[data-plug]");
+  if (plug) {
+    event.preventDefault();
+    const device = state.devices.find(({ id }) => id === plug.dataset.plug);
+    const position = plugPosition(device);
+    const pointer = toSchematicPoint(event);
+    selectedDeviceId = device.id;
+    selectedWireId = null;
+    clearDraftWire();
+    drag = {
+      kind: "plug", deviceId: device.id, pointerId: event.pointerId,
+      offsetX: pointer.x - position.x, offsetY: pointer.y - position.y,
+      startClientX: event.clientX, startClientY: event.clientY, moved: false,
+    };
+    if (event.isTrusted && elements.svg.setPointerCapture) {
+      elements.svg.setPointerCapture(event.pointerId);
+    }
+    return;
+  }
   const terminal = event.target.closest("[data-terminal-ref]");
   if (terminal) {
     event.preventDefault();
@@ -1272,6 +1364,14 @@ function pointerDown(event) {
 
 function pointerMove(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
+  if (drag.kind === "plug") {
+    if (!drag.moved && Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) < 5) return;
+    drag.moved = true;
+    const point = toSchematicPoint(event);
+    state = movePlug(state, drag.deviceId, point.x - drag.offsetX, point.y - drag.offsetY);
+    render();
+    return;
+  }
   if (drag.kind === "probe") {
     const point = toSchematicPoint(event);
     probes[drag.name].x = point.x - drag.offsetX;
@@ -1290,6 +1390,7 @@ function pointerMove(event) {
     state = moveWireBend(state, drag.wireId, drag.bendIndex, point.x, point.y);
     renderWires();
     renderLampConnectionStubs();
+    renderPlugs();
     renderMultimeter();
     return;
   }
@@ -1316,6 +1417,7 @@ function pointerMove(event) {
     );
   renderWires();
   renderLampConnectionStubs();
+  renderPlugs();
   renderMultimeter();
 }
 
@@ -1323,6 +1425,30 @@ function pointerUp(event) {
   if (!drag || drag.pointerId !== event.pointerId) return;
   const dragged = drag;
   drag = null;
+  if (dragged.kind === "plug") {
+    if (!dragged.moved) {
+      setHint("Arrastrá la ficha hasta un tomacorriente o fuera de él para desenchufar.");
+      render();
+      return;
+    }
+    const pointer = toSchematicPoint(event);
+    const point = { x: pointer.x - dragged.offsetX, y: pointer.y - dragged.offsetY };
+    state = movePlug(state, dragged.deviceId, point.x, point.y);
+    const socket = socketAtPoint(point);
+    if (socket) {
+      try {
+        state = connectPlug(state, dragged.deviceId, socket.id);
+        setHint("Ficha enchufada. Arrastrala fuera del toma para desenchufar.");
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        setHint(`${error.message} La ficha quedó desenchufada.`);
+      }
+    } else {
+      setHint("Ficha desenchufada.");
+    }
+    render();
+    return;
+  }
   if (dragged.kind === "probe") {
     const pointer = toSchematicPoint(event);
     const point = { x: pointer.x - dragged.offsetX, y: pointer.y - dragged.offsetY };
@@ -1371,27 +1497,65 @@ function pointerUp(event) {
   render();
 }
 
-function defaultPlacement() {
-  const addedCount = state.devices.filter(({ id }) => id.startsWith("component-")).length;
-  return {
-    x: 640 + (addedCount % 4) * 140,
-    y: addedCount < 4 ? 55 : 850 + Math.floor((addedCount - 4) / 4) * 115,
-  };
+function defaultPlacement(type) {
+  const { width, height } = geometry[type];
+  const footprintHeight = Math.max(height, plugTypes.includes(type) ? 225 : 0);
+  const occupied = [
+    { x: 164, y: 24, width: 212, height: 284 },
+    { x: 470, y: 24, width: 320, height: 310 },
+    { x: 24, y: 364, width: 950, height: 386 },
+    { x: 990, y: 50, width: 165, height: 190 },
+    ...state.devices.map((device) => ({
+      x: device.x,
+      y: device.y,
+      width: geometry[device.type].width,
+      height: geometry[device.type].height,
+    })),
+    ...state.devices.filter(({ plug }) => plug && !plug.socketId).map((device) => ({
+      x: device.plug.x - 20 / zoomScale,
+      y: device.plug.y - 20 / zoomScale,
+      width: 40 / zoomScale,
+      height: 40 / zoomScale,
+    })),
+  ];
+  const overlaps = (x, y, item) =>
+    x < item.x + item.width + 12 && x + width + 12 > item.x &&
+    y < item.y + item.height + 12 && y + footprintHeight + 12 > item.y;
+  for (let y = 24; y + footprintHeight <= schematicDimensions.height - 24; y += 24) {
+    for (let x = 24; x + width <= schematicDimensions.width - 24; x += 24) {
+      if (!occupied.some((item) => overlaps(x, y, item))) return { x, y };
+    }
+  }
+  return null;
 }
 
 function addPaletteDevice(type, x, y) {
+  const dropped = Number.isFinite(x) && Number.isFinite(y);
   const position =
-    Number.isFinite(x) && Number.isFinite(y)
+    dropped
       ? { x, y }
-      : defaultPlacement();
+      : defaultPlacement(type);
+  if (!position) {
+    setHint("No hay espacio libre para agregar el componente. Mové otros o arrastralo a la grilla.");
+    elements.editorHint.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
   selectedDeviceId = `component-${state.nextDeviceId}`;
   selectedWireId = null;
   clearDraftWire();
   state = addDevice(state, type, position.x, position.y);
   setHint(
-    `${typeNames[type]} agregado. Arrastralo a la grilla y conectá sus terminales.`,
+    state.devices.find(({ id }) => id === selectedDeviceId).plug
+      ? `${typeNames[type]} agregado. Arrastrá su ficha a un toma o conectá sus terminales.`
+      : `${typeNames[type]} agregado. Arrastralo a la grilla y conectá sus terminales.`,
   );
   render();
+  if (!dropped) {
+    const { width, height } = geometry[type];
+    elements.viewport.scrollLeft = Math.max(0, (position.x + width / 2) * zoomScale - elements.viewport.clientWidth / 2);
+    elements.viewport.scrollTop = Math.max(0, (position.y + height / 2) * zoomScale - elements.viewport.clientHeight / 2);
+    elements.viewport.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 }
 
 function removeSelectedDevice() {
@@ -1451,6 +1615,7 @@ elements.svg.addEventListener("pointermove", pointerMove);
 elements.svg.addEventListener("pointerup", pointerUp);
 elements.svg.addEventListener("pointercancel", () => {
   if (!drag) return;
+  if (drag.kind === "plug" && drag.moved) setHint("Ficha desenchufada; arrastrala a un toma para conectarla.");
   drag = null;
   render();
 });
