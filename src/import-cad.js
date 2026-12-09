@@ -240,7 +240,7 @@ export function buildStateFromCad(descriptor) {
   const panelWidth = Math.max(950, lastBreakerEnd + 60 - 24);
   const layout = {
     panelWidth,
-    width: Math.max(MIN_WIDTH, maxX + 80, panelWidth + 60),
+    width: Math.max(MIN_WIDTH, maxX + 80, panelWidth + 60, ...devices.map((d) => d.x + 200)),
     height: Math.max(1440, rowY + 40),
   };
 

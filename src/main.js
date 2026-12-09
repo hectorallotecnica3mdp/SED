@@ -166,7 +166,9 @@ const typeNames = {
 };
 
 let state = cadImport ? buildStateFromCad(cadImport) : createInitialState();
-if (state.layout) Object.assign(schematicDimensions, { width: state.layout.width, height: state.layout.height });
+if (state.layout) {
+  Object.assign(schematicDimensions, { width: state.layout.width, height: state.layout.height });
+}
 let selectedTerminal = null;
 let draftWirePoints = [];
 let selectedWireId = null;
@@ -1745,6 +1747,7 @@ elements.resetButton.addEventListener("click", () => {
 
 render();
 if (cadImport) {
+  elements.svg.setAttribute("viewBox", `0 0 ${schematicDimensions.width} ${schematicDimensions.height}`);
   const crumb = document.getElementById('crumbProyecto');
   if (crumb) crumb.textContent = 'Proyecto CAD: ' + (cadImport.nombre || 'sin nombre');
   if (state.meta?.avisos?.length) setHint(state.meta.avisos.join(' '));
