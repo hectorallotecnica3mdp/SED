@@ -22,11 +22,13 @@ import {
   toggleDevice,
   toggleWireCurve,
 } from "./simulator.js?v=13";
+import { buildStateFromCad, readCadFromHash } from "./import-cad.js?v=1";
 import { measureContinuity, measureCurrent, measureVoltage } from "./measurements.js?v=3";
 
 const svgNamespace = "http://www.w3.org/2000/svg";
 const schematicDimensions = { width: 1400, height: 1440 };
-const circuits = getCircuits();
+const cadImport = readCadFromHash(location.hash);
+
 const geometry = {
   source: {
     width: 100,
@@ -163,7 +165,8 @@ const typeNames = {
   earth: "Tierra de protección",
 };
 
-let state = createInitialState();
+let state = cadImport ? buildStateFromCad(cadImport) : createInitialState();
+if (state.layout) Object.assign(schematicDimensions, { width: state.layout.width, height: state.layout.height });
 let selectedTerminal = null;
 let draftWirePoints = [];
 let selectedWireId = null;
@@ -385,19 +388,20 @@ function drawPanel(parent) {
     transform: "translate(0 340)",
     "aria-label": "Tablero seccional con protecciones sobre riel DIN",
   });
-  addRect(group, 24, 24, 950, 386, "panel-cabinet", 9);
-  addRect(group, 40, 45, 918, 345, "panel-backplate", 4);
+  const cabinetWidth = state.layout?.panelWidth || 950;
+  addRect(group, 24, 24, cabinetWidth, 386, "panel-cabinet", 9);
+  addRect(group, 40, 45, cabinetWidth - 32, 345, "panel-backplate", 4);
   addText(group, 60, 39, "TABLERO SECCIONAL", "panel-heading", "start");
   addText(group, 60, 57, "PROTECCIONES · VISTA DIDÁCTICA", "panel-subtitle", "start");
-  addRect(group, 72, 195, 870, 24, "din-rail", 3);
-  for (let x = 82; x <= 926; x += 24) {
+  addRect(group, 72, 195, cabinetWidth - 80, 24, "din-rail", 3);
+  for (let x = 82; x <= cabinetWidth - 24; x += 24) {
     addRect(group, x, 204, 7, 5, "din-rail-hole", 2);
   }
-  addRect(group, 52, 370, 890, 15, "panel-wire-duct", 3);
-  for (let x = 66; x <= 920; x += 18) {
+  addRect(group, 52, 370, cabinetWidth - 60, 15, "panel-wire-duct", 3);
+  for (let x = 66; x <= cabinetWidth - 30; x += 18) {
     addLine(group, x, 373, x, 382, "panel-duct-slot");
   }
-  for (const [x, y] of [[34, 34], [964, 34], [34, 400], [964, 400]]) {
+  for (const [x, y] of [[34, 34], [cabinetWidth + 14, 34], [34, 400], [cabinetWidth + 14, 400]]) {
     addCircle(group, x, y, 3, "panel-fastener");
   }
   parent.append(group);
@@ -702,7 +706,7 @@ function renderWires(views = null, lampStates = null) {
   const circuitViews =
     views ||
     Object.fromEntries(
-      circuits.map((circuit) => [
+      getCircuits(state).map((circuit) => [
         circuit.id,
         getCircuitView(state, circuit.id),
       ]),
@@ -802,7 +806,7 @@ function renderLampConnectionStubs(views = null, lampStates = null) {
   const circuitViews =
     views ||
     Object.fromEntries(
-      circuits.map((circuit) => [
+      getCircuits(state).map((circuit) => [
         circuit.id,
         getCircuitView(state, circuit.id),
       ]),
@@ -1137,7 +1141,7 @@ function render() {
   }
   elements.dismissFault.disabled = !elements.faultAlert.hidden && hasShortCircuit(state);
   const views = Object.fromEntries(
-    circuits.map((circuit) => [
+    getCircuits(state).map((circuit) => [
       circuit.id,
       getCircuitView(state, circuit.id),
     ]),
@@ -1740,3 +1744,8 @@ elements.resetButton.addEventListener("click", () => {
 });
 
 render();
+if (cadImport) {
+  const crumb = document.getElementById('crumbProyecto');
+  if (crumb) crumb.textContent = 'Proyecto CAD: ' + (cadImport.nombre || 'sin nombre');
+  if (state.meta?.avisos?.length) setHint(state.meta.avisos.join(' '));
+}

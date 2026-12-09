@@ -577,7 +577,28 @@ export function setDevicePower(state, deviceId, powerW) {
   };
 }
 
+function getCustomCircuitView(state, circuit) {
+  const graph = buildGraph(state);
+  const energized = isReachable(graph, "source:phase", `:phaseOut`) &&
+    isReachable(graph, "source:neutral", `:neutralOut`);
+  const lampStates = getLampStates(state);
+  const lampOn = circuit.tipo === "IUG"
+    ? (circuit.lampIds || []).some((id) => lampStates[id])
+    : energized;
+  let explanation = `: circuito abierto.`;
+  if (lampOn) {
+    explanation = circuit.tipo === "IUG" ? `: lámpara encendida.` : `: tomas con tensión.`;
+  } else if (!energized) {
+    explanation = `: sin tensión, revisá interruptores y protecciones.`;
+  } else {
+    explanation = `: revisá las conexiones y las posiciones de las llaves.`;
+  }
+  return { lampOn, explanation };
+}
+
 export function getCircuitView(state, circuitId) {
+  const custom = state.circuits?.find(({ id }) => id === circuitId);
+  if (custom) return getCustomCircuitView(state, custom);
   const circuit = demoCircuits.find(({ id }) => id === circuitId);
   if (!circuit) {
     throw new RangeError(`Circuito desconocido: ${circuitId}`);
@@ -849,6 +870,6 @@ export function getTerminalNames(type) {
   return [...names];
 }
 
-export function getCircuits() {
-  return demoCircuits.map((circuit) => ({ ...circuit }));
+export function getCircuits(state = null) {
+  return (state?.circuits || demoCircuits).map((circuit) => ({ ...circuit }));
 }
