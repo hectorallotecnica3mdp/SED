@@ -195,7 +195,7 @@ export function buildStateFromCad(descriptor) {
       });
       height = 260;
     } else {
-      const perRow = 7;
+      const perRow = 12;
       const items = pts.filter((p) => !SWITCH_TYPES.has(p.tipo) && p.tipo !== "luz");
       const slot = c.tipo === "TUE" ? 330 : 140;
       const rows = Math.max(1, Math.ceil(items.length / (c.tipo === "TUE" ? 4 : perRow)));
